@@ -1,4 +1,4 @@
-//! What the source says, in the few positions that this generator reads: names, the attributes
+//! What the source says, in the few positions that the generators read: names, the attributes
 //! of a field or a case, the constants in them, and a field's type.
 //!
 //! Each is of the tree the host gives of a file with no error. What is here gives what the
