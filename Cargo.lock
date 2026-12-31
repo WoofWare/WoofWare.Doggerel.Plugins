@@ -82,6 +82,16 @@ dependencies = [
  "borzoi-print",
  "borzoi-print-wire",
  "borzoi-syntax-wire",
+ "doggerel-shared",
+]
+
+[[package]]
+name = "doggerel-shared"
+version = "0.1.0"
+dependencies = [
+ "borzoi-generator-author",
+ "borzoi-print",
+ "borzoi-syntax-wire",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
-//! The expressions that the generated functions are made of. A name here is one of this
-//! generator's own, but where it is an argument.
+//! The expressions that generated functions are made of. A name here is one of the generator's
+//! own, but where it is an argument.
 
 use borzoi_print::names::{Ident, InfixOperator, LongIdent, Operator};
 use borzoi_print::tree::{
