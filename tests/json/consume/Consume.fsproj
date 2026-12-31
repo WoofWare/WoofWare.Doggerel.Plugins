@@ -37,6 +37,7 @@
     <Compile Include="Generated/SerializeNamedModule.fs" />
     <Compile Include="Options.fs" />
     <Compile Include="Generated/SerializeOptions.fs" />
+    <Compile Include="Generated/ParseOptions.fs" />
   </ItemGroup>
 
   <ItemGroup>

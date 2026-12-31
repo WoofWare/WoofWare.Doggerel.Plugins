@@ -161,6 +161,7 @@ use doggerel_shared::build::{
     E, V, apply, at, call, call_generic, call_with, case, clause, if_else, infix, lambda, let_in,
     linear, match_with, name, path, pipe, string, unit, var,
 };
+use doggerel_shared::fsharp::{ENUM, FAILWITH, INT, KEY_VALUE, STRING};
 use doggerel_shared::function::{self, Context, Function, Shape};
 use doggerel_shared::json::extension_data;
 use doggerel_shared::read::{
@@ -320,11 +321,11 @@ fn rest_of(context: &Context, fields: &[Field<'_>], field: &Field<'_>) -> Result
         Vec::new(),
     ));
     let each = Expr::ForEach {
-        pat: linear(case("KeyValue", entry)),
+        pat: linear(case(KEY_VALUE, entry)),
         source: Box::new(ForSource::Expr(var("node"))),
         body: Box::new(if_else(is_other, unit(), add)),
     };
-    let of = Vec1::new(Type::Name(path("string")), vec![context.ty(of)?]);
+    let of = Vec1::new(Type::Name(path(STRING)), vec![context.ty(of)?]);
     let empty = call(at("System.Collections.Generic.Dictionary", of));
     let body = Expr::Sequential(Box::new(each), Box::new(var("result")));
     let body = let_in("node", call(var("node.AsObject")), body);
@@ -341,12 +342,9 @@ fn union_of(context: &Context, union: v11::UnionRepr<'_>) -> Result<E, String> {
         clauses.push(clause);
     }
     let message = infix(string("Unrecognised 'type' field value: "), "+", var("v"));
-    clauses.push(clause(
-        Pat::Name(path("v")),
-        apply(var("failwith"), message),
-    ));
+    clauses.push(clause(Pat::Name(path("v")), apply(var(FAILWITH), message)));
     let first = clauses.remove(0);
-    let text = call_generic(var("v"), "GetValue", Type::Name(path("string")));
+    let text = call_generic(var("v"), "GetValue", Type::Name(path(STRING)));
     Ok(let_in(
         "ty",
         pipe(required("type"), lambda("v", text)),
@@ -392,20 +390,20 @@ fn enum_of(context: &Context, cases: v11::EnumRepr<'_>) -> Result<E, String> {
         let clause = enum_case_of(context, case);
         clauses.push(clause.map_err(|why| format!("has a case {token}: {why}"))?);
     }
-    let failed = |message: &str, of: E| apply(var("failwith"), infix(string(message), "+", of));
+    let failed = |message: &str, of: E| apply(var(FAILWITH), infix(string(message), "+", of));
     clauses.push(clause(
         Pat::Name(path("v")),
         failed("Unrecognised value for enum: ", var("v")),
     ));
     let first = clauses.remove(0);
     let get = |ty| call_generic(call(var("node.AsValue")), "GetValue", Type::Name(path(ty)));
-    let text = call_generic_of(get("string"), "ToLowerInvariant");
+    let text = call_generic_of(get(STRING), "ToLowerInvariant");
     let this = Vec1::new(Type::Name(context.path()?), Vec::new());
     Ok(match_with(
         call(var("node.GetValueKind")),
         clause(
             Pat::Name(path("System.Text.Json.JsonValueKind.Number")),
-            pipe(get("int"), at("enum", this)),
+            pipe(get(INT), at(ENUM, this)),
         ),
         vec![
             clause(

@@ -8,14 +8,11 @@ use doggerel_shared::build::{
     E, apply, at, call, call_with, case, clause, if_else, invariant_culture, lambda, let_in,
     linear, match_with, name, not_null, path, pipe, string, var,
 };
+use doggerel_shared::fsharp::{BOX, DEFAULT_OF, NONE, OPTION_TO_OBJ, SOME, STRING, UNIT};
 use doggerel_shared::function::Context;
 use doggerel_shared::json::{Absent, Json, Key, Value};
 
 use crate::{CREATE, FUNCTION, JSON_NODE, JSON_OBJECT, add, for_each_entry};
-
-/// The cases of an option, by names that a union of the user's can't take.
-const NONE: &str = "Microsoft.FSharp.Core.Option.None";
-const SOME: &str = "Microsoft.FSharp.Core.Option.Some";
 
 /// `first; second`
 pub fn sequence(first: E, second: E) -> E {
@@ -43,10 +40,7 @@ pub fn serialized(context: &Context, json: &Json<'_>, value: E) -> Result<E, Str
                 Absent::Option => of_option(of_value),
                 Absent::Nullable => of_nullable(of_value),
             };
-            pipe(
-                pipe(value, or_none),
-                var("Microsoft.FSharp.Core.Option.toObj"),
-            )
+            pipe(pipe(value, or_none), var(OPTION_TO_OBJ))
         }
     })
 }
@@ -123,7 +117,7 @@ fn function(context: &Context, json: &Json<'_>) -> Result<ToNode, String> {
                         field: name("ToString"),
                     };
                     let text = apply(to_string, string("o"));
-                    (Type::Name(path("Microsoft.FSharp.Core.string")), text)
+                    (Type::Name(path(STRING)), text)
                 }
                 // The unit is the source's, whatever it is called.
                 Value::Measure(..) => (context.ty(json.ty)?, var("field")),
@@ -186,10 +180,7 @@ fn function(context: &Context, json: &Json<'_>) -> Result<ToNode, String> {
         }
         Value::JsonNode(_) => {
             let ty = Type::Name(path(JSON_NODE));
-            let null = at(
-                "Microsoft.FSharp.Core.Operators.Unchecked.defaultof",
-                Vec1::new(ty.clone(), Vec::new()),
-            );
+            let null = at(DEFAULT_OF, Vec1::new(ty.clone(), Vec::new()));
             let typed = Expr::Typed {
                 expr: Box::new(var("node")),
                 ty,
@@ -201,7 +192,7 @@ fn function(context: &Context, json: &Json<'_>) -> Result<ToNode, String> {
             node(lambda(
                 "node",
                 match_with(
-                    pipe(var("node"), var("Microsoft.FSharp.Core.Operators.box")),
+                    pipe(var("node"), var(BOX)),
                     clause(Pat::Null, null),
                     vec![clause(Pat::Wildcard, clone)],
                 ),
@@ -213,7 +204,7 @@ fn function(context: &Context, json: &Json<'_>) -> Result<ToNode, String> {
             params: Params::new(Vec1::new(
                 Pat::Typed {
                     pat: Box::new(Pat::Name(path("value"))),
-                    ty: Type::Name(path("Microsoft.FSharp.Core.Unit")),
+                    ty: Type::Name(path(UNIT)),
                 },
                 Vec::new(),
             ))

@@ -1,6 +1,7 @@
 //! The expressions that generated functions are made of. A name here is one of the generator's
 //! own, but where it is an argument.
 
+use crate::fsharp::RAISE;
 use borzoi_print::names::{Ident, InfixOperator, LongIdent, Operator};
 use borzoi_print::tree::{
     Args, Binding, BindingHead, Const, Expr, LetBindings, LinearPat, LocalBindings, MatchClause,
@@ -172,10 +173,7 @@ pub fn not_null(local: &str, message: String, body: E) -> E {
     );
     match_with(
         var(local),
-        clause(
-            Pat::Null,
-            apply(var("Microsoft.FSharp.Core.Operators.raise"), error),
-        ),
+        clause(Pat::Null, apply(var(RAISE), error)),
         vec![clause(Pat::Name(path(local)), body)],
     )
 }
