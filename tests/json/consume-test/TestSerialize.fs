@@ -140,3 +140,15 @@ module OpensOptions =
             }
 
         (Outer.Twice.toJsonNode value).ToJsonString () |> shouldEqual """{"first":1}"""
+
+    [<Test>]
+    let ``Parsers and serializers agree on types with the names of what generated code uses`` () =
+        for text in [ """{"type":"none"}""" ; """{"type":"some","data":{"it":3}}""" ; """{"type":"some","data":{"it":null}}""" ] do
+            isKept Options.Choice.jsonParse Options.Choice.toJsonNode text
+
+        for text in
+            [
+                """{"bytes":4,"sizes":{"a":3},"when":"2026-12-31T01:02:03.0000000\u002B01:00"}"""
+                """{"bytes":4,"sizes":{},"when":null}"""
+            ] do
+            isKept Named.jsonParse Named.toJsonNode text

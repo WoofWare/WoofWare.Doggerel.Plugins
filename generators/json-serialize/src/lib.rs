@@ -100,6 +100,7 @@
 
 mod json;
 
+use doggerel_shared::fsharp::{FAILWITH, KEY_VALUE, SPRINTF};
 use std::collections::BTreeSet;
 
 use borzoi_print::names::LongIdent;
@@ -239,7 +240,7 @@ fn for_each_entry(entries: E, body: E) -> E {
         Vec::new(),
     ));
     Expr::ForEach {
-        pat: linear(case("Microsoft.FSharp.Core.Operators.KeyValue", entry)),
+        pat: linear(case(KEY_VALUE, entry)),
         source: Box::new(ForSource::Expr(entries)),
         body: Box::new(body),
     }
@@ -361,16 +362,10 @@ fn enum_of(context: &Context, cases: v11::EnumRepr<'_>) -> Result<E, String> {
         }
     }
     let message = apply(
-        apply(
-            var("Microsoft.FSharp.Core.ExtraTopLevelOperators.sprintf"),
-            string("Unrecognised value for enum: %O"),
-        ),
+        apply(var(SPRINTF), string("Unrecognised value for enum: %O")),
         var("v"),
     );
-    clauses.push(clause(
-        Pat::Name(path("v")),
-        apply(var("Microsoft.FSharp.Core.Operators.failwith"), message),
-    ));
+    clauses.push(clause(Pat::Name(path("v")), apply(var(FAILWITH), message)));
     let first = clauses.remove(0);
     Ok(match_with(var("input"), first, clauses))
 }

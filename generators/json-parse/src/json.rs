@@ -7,6 +7,10 @@ use doggerel_shared::build::{
     E, V, apply, call, call_generic, call_with, case, clause, if_else, infix, invariant_culture,
     lambda, let_in, linear, match_with, name, not_null, path, pipe, string, unit, var,
 };
+use doggerel_shared::fsharp::{
+    ARRAY_OF_SEQ, DICT, LIST_OF_SEQ, MAP_OF_SEQ, NONE, OPTION_OF_OBJ, RAISE, READ_ONLY_DICT,
+    RERAISE, SEQ_MAP, SOME, SPRINTF, STRING,
+};
 use doggerel_shared::json::{Absent, Json, Key, Keyed, Number, Text, Value};
 
 use crate::FUNCTION;
@@ -19,12 +23,12 @@ fn get_value(node: &str, ty: &str) -> E {
 
 /// `node.AsValue().GetValue<string> () |> parse`
 fn from_string(node: &str, parse: &str) -> E {
-    pipe(get_value(node, "string"), var(parse))
+    pipe(get_value(node, STRING), var(parse))
 }
 
 /// `ty.Parse (node.AsValue().GetValue<string> (), CultureInfo.InvariantCulture, …)`
 fn parsed(node: &str, ty: &str, rest: Vec<E>) -> E {
-    let text = get_value(node, "string");
+    let text = get_value(node, STRING);
     let args = Vec2::new(text, invariant_culture(), rest);
     call_with(var(&format!("{ty}.Parse")), args)
 }
@@ -38,7 +42,7 @@ fn read_number(number: Number, handling: Option<&E>, node: &str) -> E {
     let Some(handling) = handling else {
         return read;
     };
-    let reraise = || call(var("reraise"));
+    let reraise = || call(var(RERAISE));
     let is_the_error = apply(
         var("exc.Message.Contains"),
         string("cannot be converted to"),
@@ -46,7 +50,7 @@ fn read_number(number: Number, handling: Option<&E>, node: &str) -> E {
     let may_be_string = infix(handling.clone(), "=", var(ALLOW_READING_FROM_STRING));
     let parse = match number.system {
         // This is the same in every culture, and can't be given one.
-        "Boolean" => apply(var("System.Boolean.Parse"), get_value(node, "string")),
+        "Boolean" => apply(var("System.Boolean.Parse"), get_value(node, STRING)),
         _ => parsed(node, &system, Vec::new()),
     };
     let handler = if_else(
@@ -87,7 +91,7 @@ pub fn read(value: &Value<'_>, handling: Option<&E>, node: &str) -> E {
         };
         let element = lambda("elt", element);
         let array = call(var(&format!("{node}.AsArray")));
-        pipe(pipe(array, apply(var("Seq.map"), element)), var(collect))
+        pipe(pipe(array, apply(var(SEQ_MAP), element)), var(collect))
     };
     match value {
         Value::DateOnly => parsed(node, "System.DateOnly", Vec::new()),
@@ -104,13 +108,15 @@ pub fn read(value: &Value<'_>, handling: Option<&E>, node: &str) -> E {
             let with_measure = number.with_measure.expect("a number that may have a unit");
             pipe(
                 read_number(*number, handling, node),
-                var(&format!("LanguagePrimitives.{with_measure}")),
+                var(&format!(
+                    "Microsoft.FSharp.Core.LanguagePrimitives.{with_measure}"
+                )),
             )
         }
         Value::Text(Text::Char) => get_value(node, "System.Char"),
         Value::Text(Text::String) => get_value(node, "System.String"),
-        Value::List(of) => elements(of, "List.ofSeq"),
-        Value::Array(of) => elements(of, "Array.ofSeq"),
+        Value::List(of) => elements(of, LIST_OF_SEQ),
+        Value::Array(of) => elements(of, ARRAY_OF_SEQ),
         Value::Dictionary(kind, key, of) => {
             let (found, of) = match of.absent {
                 None => {
@@ -133,18 +139,18 @@ pub fn read(value: &Value<'_>, handling: Option<&E>, node: &str) -> E {
             };
             let entry = let_in("key", key, let_in("value", found, entry));
             let object = call(var(&format!("{node}.AsObject")));
-            let entries = pipe(object, apply(var("Seq.map"), lambda("kvp", entry)));
+            let entries = pipe(object, apply(var(SEQ_MAP), lambda("kvp", entry)));
             match kind {
-                Keyed::IDictionary => pipe(entries, var("dict")),
+                Keyed::IDictionary => pipe(entries, var(DICT)),
                 Keyed::Dictionary => {
                     let pair = var("System.Collections.Generic.KeyValuePair");
                     pipe(
-                        pipe(entries, apply(var("Seq.map"), pair)),
+                        pipe(entries, apply(var(SEQ_MAP), pair)),
                         var("System.Collections.Generic.Dictionary"),
                     )
                 }
-                Keyed::IReadOnlyDictionary => pipe(entries, var("readOnlyDict")),
-                Keyed::Map => pipe(entries, var("Map.ofSeq")),
+                Keyed::IReadOnlyDictionary => pipe(entries, var(READ_ONLY_DICT)),
+                Keyed::Map => pipe(entries, var(MAP_OF_SEQ)),
             }
         }
         Value::BigInteger => call_with(
@@ -168,7 +174,7 @@ pub fn read(value: &Value<'_>, handling: Option<&E>, node: &str) -> E {
 
 /// `node |> Option.ofObj`
 fn or_none(node: E) -> E {
-    pipe(node, var("Option.ofObj"))
+    pipe(node, var(OPTION_OF_OBJ))
 }
 
 /// `node.[property] |> Option.ofObj`
@@ -184,7 +190,7 @@ fn property_of_node(property: E) -> E {
 fn is_missing(property: E) -> MatchClause<V> {
     let message = apply(
         apply(
-            var("sprintf"),
+            var(SPRINTF),
             string("Required key '%s' not found on JSON object"),
         ),
         property,
@@ -193,12 +199,12 @@ fn is_missing(property: E) -> MatchClause<V> {
         var("System.Collections.Generic.KeyNotFoundException"),
         message,
     );
-    clause(Pat::Name(path("None")), apply(var("raise"), error))
+    clause(Pat::Name(path(NONE)), apply(var(RAISE), error))
 }
 
 /// `| Some local -> result`
 fn is_there(local: &str, result: E) -> MatchClause<V> {
-    clause(case("Some", Pat::Name(path(local))), result)
+    clause(case(SOME, Pat::Name(path(local))), result)
 }
 
 /// The node that is `node`'s property `property`, or an exception if there is none.
@@ -213,13 +219,13 @@ pub fn required(property: &str) -> E {
 /// The value of type `value`, or what `absent` has for none, that `node` is, an option of a node.
 fn read_nullable(absent: Absent, value: &Value<'_>, handling: Option<&E>, node: E) -> E {
     let (nothing, something) = match absent {
-        Absent::Option => (var("None"), "Some"),
+        Absent::Option => (var(NONE), SOME),
         Absent::Nullable => (call(var("System.Nullable")), "System.Nullable"),
     };
     let value = pipe(read(value, handling, "v"), var(something));
     match_with(
         node,
-        clause(Pat::Name(path("None")), nothing),
+        clause(Pat::Name(path(NONE)), nothing),
         vec![is_there("v", value)],
     )
 }

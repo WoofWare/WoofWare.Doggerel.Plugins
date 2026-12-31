@@ -486,8 +486,14 @@ let private drawn (plugin : Plugin.Plugin) (random : Random) (space : string) : 
 
     // What another meaning of a name comes from. The plugin of parsers would take some of these for the type.
     let clash =
-        if plugin = Plugin.JsonParse || chance 60 then
+        // Names that generated code has from F#.
+        let cases =
+            "\ntype Cases =\n    | None\n    | Some of int\n    | KeyValue of int\n    | Option\n    | Seq\n    | Unchecked\n    | Microsoft\n    | System\n"
+
+        if chance 60 then
             ""
+        elif plugin = Plugin.JsonParse then
+            cases
         else
             let opened = pick [ "[<AutoOpen>]\n" ; "" ]
             let other = pick [ name ; name ; "Another" ]
@@ -499,8 +505,7 @@ let private drawn (plugin : Plugin.Plugin) (random : Random) (space : string) : 
                     $"\n%s{opened}module Second =\n    module Names =\n        [<Literal>]\n        let first = \"another\"\n\n        [<Literal>]\n        let ``the second`` = \"another second\"\n"
                     "\nmodule Unrelated =\n    [<Literal>]\n    let first = \"unrelated\"\n"
                     "\nopen System.Threading\n"
-                    // Names that generated code has from F#.
-                    "\ntype Cases =\n    | None\n    | Some of int\n    | KeyValue of int\n    | Option\n    | Unchecked\n    | Microsoft\n    | System\n"
+                    cases
                 ]
 
     // A namespace come back to.

@@ -235,3 +235,14 @@ source = "Options.fs"
 Choice = "module"
 Named = "module"
 "Options.Outer.Twice" = "extension"
+
+[[output]]
+file = "ParseOptions.fs"
+generator = "json_parse.wasm"
+
+[output.inputs]
+source = "Options.fs"
+
+[output.parameters.types]
+Choice = "extension"
+Named = "extension"

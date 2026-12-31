@@ -28,6 +28,7 @@ let private path (names : Ident list) : Node =
     | [ "Microsoft" ; "FSharp" ; "Core" ; "Option" ; "None" | "Some" as case ] -> leafPath [ case ]
     | "Microsoft" :: "FSharp" :: "Core" :: ("Operators" | "ExtraTopLevelOperators") :: names
     | "Microsoft" :: "FSharp" :: "Core" :: names -> leafPath names
+    | "Microsoft" :: "FSharp" :: "Collections" :: names -> leafPath names
     | names -> leafPath names
 
 /// Whether a part of this type says only where or how something is written.
