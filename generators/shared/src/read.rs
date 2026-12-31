@@ -63,9 +63,9 @@ pub fn attributes<'t>(
     lists.flat_map(|list| list.attributes()).collect()
 }
 
-/// Whether `attribute` is the one of `System.Text.Json.Serialization` that is called `name`. It can
-/// have any path before it, and can have the suffix `Attribute`.
-pub fn is_serialization(attribute: &v11::Attribute<'_>, name: &str) -> bool {
+/// Whether `attribute` is the one that is called `name`. It can have any path before it, and can have
+/// the suffix `Attribute`.
+pub fn is_attribute(attribute: &v11::Attribute<'_>, name: &str) -> bool {
     let last = attribute.type_name().and_then(|name| name.idents().last());
     let last = last.map(unquoted).unwrap_or_default();
     last.strip_prefix(name)
@@ -259,6 +259,37 @@ fn unescaped(text: &str) -> Result<String, &'static str> {
         }
     }
     String::from_utf16(&units).map_err(|_| "which has half of a character in it")
+}
+
+/// The value of the constant `literal`, if it is of the type `int32`: a whole number with no suffix
+/// but `l`.
+pub fn int32(literal: &str) -> Option<i32> {
+    let (is_negative, digits) = match literal.strip_prefix('-') {
+        Some(digits) => (true, digits),
+        None => (false, literal.strip_prefix('+').unwrap_or(literal)),
+    };
+    let digits = digits.strip_suffix('l').unwrap_or(digits).replace('_', "");
+    let radix = match digits.get(..2) {
+        Some("0x" | "0X") => 16,
+        Some("0o" | "0O") => 8,
+        Some("0b" | "0B") => 2,
+        _ => 10,
+    };
+    let digits = if radix == 10 { &digits } else { &digits[2..] };
+    if !digits.starts_with(|c: char| c.is_digit(radix)) {
+        return None;
+    }
+    if radix != 10 {
+        // F# reads `0xFFFFFFFF` as -1.
+        let value = u32::from_str_radix(digits, radix).ok()?.cast_signed();
+        return Some(if is_negative {
+            value.wrapping_neg()
+        } else {
+            value
+        });
+    }
+    let value = i64::from_str_radix(digits, radix).ok()?;
+    i32::try_from(if is_negative { -value } else { value }).ok()
 }
 
 /// What .NET's `Char.ToLowerInvariant` gives for `c`, or none where that is not known here.

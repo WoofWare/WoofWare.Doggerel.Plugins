@@ -2,9 +2,8 @@
 bin/
 obj/
 
-# Created by `tests/json-parse/run.sh consume`.
-/tests/json-parse/consume/Generated/
-/tests/json-parse/consume/Serialize*.fs
-/tests/json-parse/consume/json_parse.wasm
+# Created by `tests/json/run.sh consume`.
+/tests/json/consume/Generated/
+/tests/json/consume/json_*.wasm
 
 .idea/

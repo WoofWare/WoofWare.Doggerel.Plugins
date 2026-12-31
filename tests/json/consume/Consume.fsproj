@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The types that WoofWare.Myriad's tests use, with parsers and serializers from these generators
+    instead of from the plugins. The properties below are the same as in WoofWare.Myriad's `ConsumePlugin.fsproj`.
+    `../run.sh consume` creates `Generated` and the generators' modules.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <OtherFlags>--reflectionfree $(OtherFlags)</OtherFlags>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../plugin/JsonRecord.fs" />
+    <Compile Include="Generated/Json.fs" />
+    <Compile Include="Generated/SerializeJson.fs" />
+    <Compile Include="../plugin/PureGymDto.fs" />
+    <Compile Include="Generated/PureGymDto.fs" />
+    <Compile Include="Generated/SerializePureGymDto.fs" />
+    <Compile Include="../plugin/Vault.fs" />
+    <Compile Include="Generated/Vault.fs" />
+    <Compile Include="../plugin/SerializationAndDeserialization.fs" />
+    <Compile Include="Generated/Serde.fs" />
+    <Compile Include="Generated/SerializeSerde.fs" />
+    <Compile Include="Dictionaries.fs" />
+    <Compile Include="Generated/Dictionaries.fs" />
+    <Compile Include="Generated/SerializeDictionaries.fs" />
+    <Compile Include="Modules.fs" />
+    <Compile Include="Generated/Modules.fs" />
+    <Compile Include="Generated/SerializeModules.fs" />
+    <Compile Include="NamedModule.fs" />
+    <Compile Include="Generated/NamedModule.fs" />
+    <Compile Include="Generated/SerializeNamedModule.fs" />
+    <Compile Include="Options.fs" />
+    <Compile Include="Generated/SerializeOptions.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RestEase" Version="1.6.4" />
+    <!-- Only the files in `../plugin` need this. The generators ignore the attributes in it. -->
+    <PackageReference Include="WoofWare.Myriad.Plugins.Attributes" Version="3.11.7" />
+  </ItemGroup>
+
+</Project>

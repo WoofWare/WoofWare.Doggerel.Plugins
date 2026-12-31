@@ -9,10 +9,12 @@ use borzoi_syntax_wire::v11;
 use crate::read::{long_ident, whole, words};
 
 /// The type of a field, or of the values of a dictionary.
-pub struct Json {
+pub struct Json<'t> {
     /// How JSON's `null`, or no value at all, is read, if either is.
     pub absent: Option<Absent>,
-    pub value: Value,
+    pub value: Value<'t>,
+    /// How the source writes the type of `value`.
+    pub ty: v11::Type<'t>,
 }
 
 /// A type that has a value for `null`.
@@ -25,7 +27,7 @@ pub enum Absent {
 }
 
 /// A type that has no value for `null`.
-pub enum Value {
+pub enum Value<'t> {
     DateOnly,
     /// With what is written.
     DateTime(String),
@@ -38,9 +40,9 @@ pub enum Value {
     Measure(Number, String),
     /// `char` or `string`.
     Text(Text),
-    List(Box<Json>),
-    Array(Box<Json>),
-    Dictionary(Keyed, Key, Box<Json>),
+    List(Box<Json<'t>>),
+    Array(Box<Json<'t>>),
+    Dictionary(Keyed, Key, Box<Json<'t>>),
     BigInteger,
     /// With what is written.
     JsonNode(String),
@@ -120,11 +122,12 @@ fn is_word(words: &[&str], word: &str) -> bool {
 }
 
 /// The type `ty`, or why the plugin has nothing for it or nothing that compiles.
-pub fn json(ty: v11::Type<'_>) -> Result<Json, String> {
+pub fn json(ty: v11::Type<'_>) -> Result<Json<'_>, String> {
     Ok(match nullable(ty) {
         None => Json {
             absent: None,
             value: value(ty)?,
+            ty,
         },
         Some((absent, inner)) => {
             if nullable(inner).is_some() {
@@ -133,6 +136,7 @@ pub fn json(ty: v11::Type<'_>) -> Result<Json, String> {
             Json {
                 absent: Some(absent),
                 value: value(inner)?,
+                ty: inner,
             }
         }
     })
@@ -165,7 +169,7 @@ fn nullable(ty: v11::Type<'_>) -> Option<(Absent, v11::Type<'_>)> {
 }
 
 /// The type `ty`, which is to have no value for `null`.
-fn value(ty: v11::Type<'_>) -> Result<Value, String> {
+fn value(ty: v11::Type<'_>) -> Result<Value<'_>, String> {
     let boxed = |ty| json(ty).map(Box::new);
     match ty {
         v11::Type::LongIdent(name) => named(whole(name.long_ident(), "a type")?),
@@ -181,10 +185,8 @@ fn value(ty: v11::Type<'_>) -> Result<Value, String> {
                 [measure] => measured(&head, measure).ok_or_else(unknown)?,
                 [key, value] => {
                     let kind = dictionary(&head).ok_or_else(unknown)?;
-                    let key = self::key(key).ok_or(
-                        "a dictionary whose key is neither `string` nor `Uri`, which are all that \
-                         the plugin reads a key as",
-                    )?;
+                    let key = self::key(key)
+                        .ok_or("a dictionary whose key is neither `string` nor `Uri`")?;
                     Ok(Value::Dictionary(kind, key, Box::new(json(value)?)))
                 }
                 _ => Err(unknown()),
@@ -194,7 +196,7 @@ fn value(ty: v11::Type<'_>) -> Result<Value, String> {
 }
 
 /// The type that is only a name.
-fn named(path: v11::LongIdent<'_>) -> Result<Value, String> {
+fn named(path: v11::LongIdent<'_>) -> Result<Value<'_>, String> {
     let words = words(path);
     let is = |full| ends(full, &words);
     if let [only] = words[..] {
@@ -239,7 +241,7 @@ fn is_unit(words: &[&str]) -> bool {
 }
 
 /// The number `head` with the unit `measure`, if that is one name, or why it may have none.
-fn measured(head: &[&str], measure: v11::Type<'_>) -> Option<Result<Value, String>> {
+fn measured<'t>(head: &[&str], measure: v11::Type<'t>) -> Option<Result<Value<'t>, String>> {
     let [head] = head else {
         return None;
     };
@@ -316,7 +318,7 @@ fn called(words: &[&str]) -> String {
     known.map_or_else(|| words.join("."), |(_, called)| (*called).to_owned())
 }
 
-impl Json {
+impl Json<'_> {
     /// What the plugin calls the type in a message.
     pub fn called(&self) -> String {
         let value = self.value.called();
@@ -328,7 +330,7 @@ impl Json {
     }
 }
 
-impl Value {
+impl Value<'_> {
     /// What the plugin calls the type in a message.
     pub fn called(&self) -> String {
         match self {
@@ -368,4 +370,29 @@ impl Value {
             _ => None,
         }
     }
+}
+
+/// The types that the plugins know by a name that needs an `open`.
+const OPENED: &[&str] = &[
+    "System.DateOnly",
+    "System.DateTime",
+    "System.DateTimeOffset",
+    "System.Guid",
+    "System.Uri",
+    "System.Numerics.BigInteger",
+    "System.Text.Json.Nodes.JsonNode",
+];
+
+/// The full name of the type that `path` is, if it is one that the plugins know by its name. If the name is
+/// some other type's, then F# finds that the full name isn't of the type that a value has.
+pub fn full_name(path: &LongIdent) -> Option<LongIdent> {
+    let words = path.segments().iter().map(|name| name.as_str());
+    let words = words.collect::<Vec<_>>();
+    if let [only] = words[..]
+        && (number(only).is_some() || matches!(only, "char" | "string" | "bigint"))
+    {
+        return Some(crate::build::path(&format!("Microsoft.FSharp.Core.{only}")));
+    }
+    let full = OPENED.iter().find(|full| ends(full, &words))?;
+    Some(crate::build::path(full))
 }

@@ -105,7 +105,7 @@
 //!
 //! This began as a port of the `JsonParse` plugin of WoofWare.Myriad.Plugins. The plugin chooses
 //! types by the attribute `[<JsonParse>]`, which this generator ignores. The parsers themselves are
-//! the same as in version 11.0.21 of the plugin, and the tests compare them. That includes some
+//! the same as in version 11.0.22 of the plugin, and the tests compare them. That includes some
 //! behaviour that may surprise you:
 //!
 //! * `JsonNumberHandling` with any single name from that enum except `Strict` means
@@ -143,6 +143,9 @@
 //!   names, or contains a string that isn't valid Unicode;
 //! * uses a name that the generated function uses for a variable, such as `node`, in an attribute,
 //!   as a field's type, or as the name of a union or an enum;
+//! * has the same name as another type in the file, if that is in the same namespace, in a module that is
+//!   `[<AutoOpen>]`. The generated file couldn't tell them apart. This generator can't see such a module in
+//!   another file;
 //! * is called `RModule` when another chosen type in the namespace is called `R`. F# would compile
 //!   the module `R` to that name;
 //! * has a field or a case whose name contains a letter whose lower-case form we don't know
@@ -161,7 +164,7 @@ use doggerel_shared::build::{
 use doggerel_shared::function::{self, Context, Function, Shape};
 use doggerel_shared::json::extension_data;
 use doggerel_shared::read::{
-    all_lowered, attributes, bare, constant, first_lowered, is_serialization, name_of_token,
+    all_lowered, attributes, bare, constant, first_lowered, int32, is_attribute, name_of_token,
     path_of, unquoted, whole,
 };
 
@@ -186,9 +189,6 @@ const FUNCTION: Function = Function {
     ],
     numbered: "arg_",
 };
-
-#[doc(hidden)]
-pub use doggerel_shared::read::lower;
 
 borzoi_generator_author::export!();
 
@@ -220,7 +220,7 @@ fn body_of(context: &Context, shape: Shape<'_>) -> Result<E, String> {
 /// The argument of the last `JsonNumberHandling` in `attributes`, if there is one.
 fn handling(context: &Context, attributes: &[v11::Attribute<'_>]) -> Result<Option<E>, String> {
     let mut given = attributes.iter().rev();
-    let Some(given) = given.find(|given| is_serialization(given, "JsonNumberHandling")) else {
+    let Some(given) = given.find(|given| is_attribute(given, "JsonNumberHandling")) else {
         return Ok(None);
     };
     let of = |why| format!("its JsonNumberHandling has {why}");
@@ -298,7 +298,7 @@ fn field_of<'t>(context: &Context, field: v11::RecordFieldDecl<'t>) -> Result<Fi
         ty: whole(field.ty(), "a field")?,
         property: context.property(ident, &attributes)?.name,
         handling: handling(context, &attributes)?,
-        is_extension_data: all.any(|given| is_serialization(given, "JsonExtensionData")),
+        is_extension_data: all.any(|given| is_attribute(given, "JsonExtensionData")),
     })
 }
 
@@ -436,7 +436,7 @@ fn enum_case_of(context: &Context, case: v11::EnumCase<'_>) -> Result<MatchClaus
     let ident = case.ident().ok_or("it is an operator's")?;
     if let v11::Expr::Const(value) = bare(whole(case.value(), "a case")?)? {
         let value = value.literal().unwrap_or_default();
-        if !is_int32(value) {
+        if int32(value).is_none() {
             return Err(format!(
                 "its value is {value}, and what the plugin writes is for an `int32`"
             ));
@@ -447,16 +447,4 @@ fn enum_case_of(context: &Context, case: v11::EnumCase<'_>) -> Result<MatchClaus
         Pat::Const(Const::String(written)),
         Expr::Name(context.case(name_of_token(ident)?)?),
     ))
-}
-
-/// Whether the constant `literal` is of the type `int32`: a whole number with no suffix but `l`.
-fn is_int32(literal: &str) -> bool {
-    let digits = literal.trim_start_matches(['-', '+']);
-    let digits = digits.strip_suffix('l').unwrap_or(digits);
-    let (digits, is_digit): (&str, fn(char) -> bool) = match digits.get(..2) {
-        Some("0x" | "0X") => (&digits[2..], |c| c.is_ascii_hexdigit()),
-        Some("0o" | "0O" | "0b" | "0B") => (&digits[2..], |c| c.is_ascii_digit()),
-        _ => (digits, |c| c.is_ascii_digit()),
-    };
-    !digits.is_empty() && digits.chars().all(|c| is_digit(c) || c == '_')
 }

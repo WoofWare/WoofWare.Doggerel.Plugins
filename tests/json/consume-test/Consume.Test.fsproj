@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Unchanged copies of WoofWare.Myriad's own tests (see `../plugin/ORIGIN.md`). -->
+    <Compile Include="Upstream/PureGymDtos.fs" />
+    <Compile Include="Upstream/TestJsonParse.fs" />
+    <Compile Include="Upstream/TestPureGymJson.fs" />
+    <Compile Include="Upstream/TestExtensionMethod.fs" />
+    <Compile Include="Upstream/TestJsonSerde.fs" />
+    <!-- Behaviour that those tests don't cover, or only cover through an HTTP client. -->
+    <Compile Include="TestMore.fs" />
+    <Compile Include="TestDictionaries.fs" />
+    <Compile Include="TestModules.fs" />
+    <Compile Include="TestSerialize.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FsCheck" Version="3.4.0" />
+    <PackageReference Include="FsUnit" Version="7.1.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
+    <PackageReference Include="NUnit" Version="4.5.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../consume/Consume.fsproj" />
+  </ItemGroup>
+
+</Project>

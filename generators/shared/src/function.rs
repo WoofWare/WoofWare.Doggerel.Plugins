@@ -7,17 +7,18 @@ use borzoi_generator_author::{Given, Stop, Table, Value};
 use borzoi_print::doc::{DocComment, DocText};
 use borzoi_print::names::{EntityName, EntityPath, Ident, LongIdent, ValueName};
 use borzoi_print::tree::{
-    Access, Args, Attribute, Binding, BindingHead, ConstructorArgs, Expr, ImplFile, LetBindings,
-    Member, MemberDefn, MemberParams, ModuleBindings, ModuleBody, ModuleDecl, ModuleDecls,
-    Namespace, NamespaceName, NestedModule, ParamGroup, Params, Pat, Sections, Type, TypeExtension,
+    Access, Args, Attribute, Binding, BindingHead, Const, ConstructorArgs, Expr, ImplFile,
+    LetBindings, Member, MemberDefn, MemberParams, ModuleBindings, ModuleBody, ModuleDecl,
+    ModuleDecls, Namespace, NamespaceName, NestedModule, ParamGroup, Params, Pat, Sections, Type,
+    TypeExtension,
 };
 use borzoi_print::vec::Vec1;
 use borzoi_syntax_wire::v11;
 
 use crate::build::{self, E, V, path, string};
-use crate::json::{Json, json};
-use crate::read::{self, constant, first_lowered, is_serialization, name_in_path, unquoted, whole};
-use crate::source::{Declared, INPUT, Place, What, access, declared, find, least};
+use crate::json::{Json, full_name, json};
+use crate::read::{self, constant, first_lowered, is_attribute, name_in_path, unquoted, whole};
+use crate::source::{Declared, INPUT, Module, Place, What, access, declared, find, least, modules};
 
 /// What the functions that a generator gives have in common.
 pub struct Function {
@@ -61,6 +62,7 @@ pub fn generate(
         return Err(format!("the input {INPUT:?} is a signature file").into());
     };
     let declared = declared(file);
+    let modules = modules(file);
     let chosen = chosen(&declared, &styles)?;
     let sections = (0..chosen.len()).map(|at| {
         let context = Context {
@@ -68,6 +70,7 @@ pub fn generate(
             declared: &declared,
             all: &chosen,
             at,
+            modules: &modules,
         };
         let name = &context.this().name;
         section_of(&context, &body).map_err(|why| Stop::from(format!("{name} {why}")))
@@ -181,6 +184,7 @@ fn section_of(
         return Err("has type parameters".to_owned());
     }
     let name = context.path()?;
+    context.is_the_only(&name)?;
     let access = if place.modules.is_empty() {
         defn.access().map(|word| access(Some(word)))
     } else {
@@ -355,6 +359,8 @@ pub struct Context<'a, 't> {
     all: &'a [Chosen<'t>],
     /// Which of them this is.
     at: usize,
+    /// All the source's modules.
+    modules: &'a [Module<'t>],
 }
 
 impl<'t> Context<'_, 't> {
@@ -387,6 +393,27 @@ impl<'t> Context<'_, 't> {
         let names = names.collect::<Result<_, _>>();
         let names = names.map_err(|why| format!("has {why}"))?;
         Ok(LongIdent(Vec1::from_vec(names).ok_or("has no name")?))
+    }
+
+    /// Refuses the type if `path`, its path from its namespace, could be another type's.
+    fn is_the_only(&self, path: &LongIdent) -> Result<(), String> {
+        let path = path.segments().iter().map(Ident::as_str);
+        let path = path.collect::<Vec<_>>();
+        let others = self.declared.iter().enumerate();
+        let others = others.filter(|(at, other)| {
+            *at != self.all[self.at].at && !other.has_parameters() && self.is_beside(other)
+        });
+        match others
+            .map(|(_, other)| other)
+            .find(|other| other.is_seen_as(&path))
+        {
+            None => Ok(()),
+            Some(other) => Err(format!(
+                "has the same name as {}, which is in a module that is `[<AutoOpen>]`. The generated file \
+                 can't tell them apart, so rename one of them",
+                other.full().join(".")
+            )),
+        }
     }
 
     /// The path of a case of the type, `U.A`.
@@ -437,7 +464,7 @@ impl<'t> Context<'_, 't> {
 
     /// The type `ty` of a field, whose function is to come before this type's if it is one that
     /// this generator gives.
-    pub fn json(&self, ty: v11::Type<'_>) -> Result<Json, String> {
+    pub fn json<'s>(&self, ty: v11::Type<'s>) -> Result<Json<'s>, String> {
         let mut json = json(ty)?;
         let Some(path) = json.value.named_mut() else {
             return Ok(json);
@@ -486,6 +513,14 @@ impl<'t> Context<'_, 't> {
             None => path,
         })
     }
+
+    /// The type `ty`, one that the plugins know, by a name that needs no `open`.
+    pub fn full_ty(&self, ty: v11::Type<'_>) -> Result<Type, String> {
+        read::ty(ty, &|path| {
+            let known = full_name(&path).or_else(|| self.declared(&path).map(|(_, path)| path));
+            known.unwrap_or(path)
+        })
+    }
 }
 
 /// What a field or a case is called in JSON.
@@ -503,7 +538,7 @@ impl Context<'_, '_> {
         attributes: &[v11::Attribute<'_>],
     ) -> Result<Property, String> {
         let mut given = attributes.iter();
-        let Some(given) = given.find(|given| is_serialization(given, "JsonPropertyName")) else {
+        let Some(given) = given.find(|given| is_attribute(given, "JsonPropertyName")) else {
             return Ok(Property {
                 name: string(first_lowered(unquoted(ident))?),
                 is_literal: true,
@@ -519,14 +554,115 @@ impl Context<'_, '_> {
         })
     }
 
-    /// Refuses an attribute's argument that has the name of a variable of the generated function.
-    pub fn names_no_variable(&self, e: &E) -> Result<(), String> {
+    /// What a field or a case called `ident` with `attributes` is called in JSON, worked out from the source.
+    pub fn property_text(
+        &self,
+        ident: &str,
+        attributes: &[v11::Attribute<'_>],
+    ) -> Result<String, String> {
+        let mut given = attributes.iter();
+        let Some(given) = given.find(|given| is_attribute(given, "JsonPropertyName")) else {
+            return first_lowered(unquoted(ident));
+        };
+        let of = |why| format!("its JsonPropertyName has {why}");
+        let arg = given.arg().ok_or_else(|| of("no argument".to_owned()))?;
+        let text = constant(arg).and_then(|e| self.text(e, &|path| self.literal(path)));
+        text.map_err(of)
+    }
+
+    /// The string that `e` is, which [`constant`] gave. `named` gives the value of a name.
+    fn text(
+        &self,
+        e: E,
+        named: &dyn Fn(&LongIdent) -> Result<String, String>,
+    ) -> Result<String, String> {
         match e {
-            Expr::Name(path) => self.no_variable(path),
-            Expr::Infix { lhs, rhs, .. } => self
-                .names_no_variable(lhs)
-                .and_then(|()| self.names_no_variable(rhs)),
-            _ => Ok(()),
+            Expr::Const(Const::String(text)) => Ok(text),
+            Expr::Typed { expr, .. } | Expr::Upcast { expr, .. } => self.text(*expr, named),
+            Expr::Infix { op, lhs, rhs } if op.operator().as_str() == "+" => {
+                Ok(self.text(*lhs, named)? + &self.text(*rhs, named)?)
+            }
+            Expr::IfThenElse {
+                cond,
+                then_branch,
+                else_branch: Some(else_branch),
+            } => match *cond {
+                Expr::Const(Const::Bool(true)) => self.text(*then_branch, named),
+                Expr::Const(Const::Bool(false)) => self.text(*else_branch, named),
+                _ => Err("a condition that isn't `true` or `false`".to_owned()),
+            },
+            Expr::Name(path) => named(&path),
+            _ => Err("something other than strings and names".to_owned()),
         }
     }
+
+    /// The value of the constant that `path` names, if this file settles that. Its module has to be before
+    /// the type, in the same place or in one that the type is in. Then nothing can hide the module but an
+    /// `open` in between, or a module that F# opens by itself and that has another of the name in it.
+    fn literal(&self, path: &LongIdent) -> Result<String, String> {
+        let words = path.segments().iter().map(Ident::as_str);
+        let words = words.collect::<Vec<_>>();
+        let place = &self.this().place;
+        let mut modules = self.modules.iter();
+        let value = match words[..] {
+            [module, name] if place.modules_before.iter().any(|m| unquoted(m) == module) => modules
+                .by_ref()
+                .find(|m| unquoted(m.name) == module)
+                .filter(|_| !modules.any(|m| unquoted(m.name) == module))
+                .and_then(|m| m.literals.iter().find(|(n, _)| unquoted(n) == name)),
+            _ => None,
+        };
+        let name = words.join(".");
+        let Some((_, value)) = value else {
+            return Err(format!(
+                "the name {name}, and this generator can't tell what that is. It can for a `[<Literal>]` in \
+                 a module that is before the type in the same file, if there is no `open` in between, and no \
+                 other module of that name in the file. Otherwise, use a string"
+            ));
+        };
+        let in_it = |_: &LongIdent| Err("another name".to_owned());
+        let value = constant(*value).and_then(|value| self.text(value, &in_it));
+        value.map_err(|why| format!("the name {name}, whose value has {why}. Use a string instead"))
+    }
+
+    /// Refuses an attribute's argument that has the name of a variable of the generated function.
+    pub fn names_no_variable(&self, e: &E) -> Result<(), String> {
+        map_names(e.clone(), &|path| {
+            self.no_variable(&path)?;
+            Ok(path)
+        })
+        .map(|_| ())
+    }
+}
+
+/// `e`, which [`constant`] gave, with `of` each name of a constant in it.
+fn map_names(e: E, of: &dyn Fn(LongIdent) -> Result<LongIdent, String>) -> Result<E, String> {
+    let inner = |e: Box<E>| map_names(*e, of).map(Box::new);
+    Ok(match e {
+        Expr::Name(path) => Expr::Name(of(path)?),
+        Expr::Typed { expr, ty } => Expr::Typed {
+            expr: inner(expr)?,
+            ty,
+        },
+        Expr::Upcast { expr, ty } => Expr::Upcast {
+            expr: inner(expr)?,
+            ty,
+        },
+        Expr::Infix { op, lhs, rhs } => Expr::Infix {
+            op,
+            lhs: inner(lhs)?,
+            rhs: inner(rhs)?,
+        },
+        Expr::IfThenElse {
+            cond,
+            then_branch,
+            else_branch,
+        } => Expr::IfThenElse {
+            cond: inner(cond)?,
+            then_branch: inner(then_branch)?,
+            else_branch: else_branch.map(inner).transpose()?,
+        },
+        Expr::Const(value) => Expr::Const(value),
+        _ => return Err("something other than strings and names".to_owned()),
+    })
 }

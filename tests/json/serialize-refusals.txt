@@ -1,0 +1,480 @@
+What `json-serialize` refuses, and `json-parse` does not or says otherwise: the two share the code for
+the rest, which `parse-refusals.txt` has. That file also says what is in each entry.
+
+=== a_field_that_net_ignores
+types: R = module
+ours: the generator refuses: R has a field A: it has the attribute JsonIgnore, which this generator doesn't support
+plugin: compiles
+note: the plugin writes the field, and .NET would not.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { [<JsonIgnore>] A : int }
+
+=== a_field_with_a_converter
+types: R = module
+ours: the generator refuses: R has a field A: it has the attribute JsonConverter, which this generator doesn't support
+plugin: compiles
+note: the plugin ignores the converter.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { [<JsonConverter(typeof<JsonStringEnumConverter>)>] A : int }
+
+=== a_case_of_an_enum_with_an_attribute
+types: E = module
+ours: the generator refuses: E has a case A: it has the attribute JsonIgnore, which this generator doesn't support
+plugin: compiles
+note: .NET ignores it too, but it can't mean what it says.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type E =
+    | [<JsonIgnore>] A = 0
+    | B = 1
+
+=== a_name_for_the_field_and_another_for_the_property
+types: R = module
+ours: the generator refuses: R has a field A: it has the attribute JsonPropertyName for its field, and .NET only reads one that is for a property
+plugin: compiles
+note: the plugin takes the first, and .NET the second.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { [<field: JsonPropertyName "a" ; property: JsonPropertyName "b">] A : int }
+
+=== a_type_with_a_converter
+types: E = module
+ours: the generator refuses: E has the attribute JsonConverter, which this generator doesn't support
+plugin: compiles
+note: the plugin writes a number, and .NET a name.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+[<JsonConverter(typeof<JsonStringEnumConverter>)>]
+type E =
+    | Red = 0
+    | Green = 1
+
+=== a_type_with_a_number_handling
+types: R = module
+ours: the generator refuses: R has the attribute JsonNumberHandling, which this generator doesn't support
+plugin: compiles
+note: the plugin writes a number, and .NET a string.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize ; JsonNumberHandling(JsonNumberHandling.WriteAsString)>]
+type R = { A : int }
+
+=== a_field_with_a_number_handling
+types: R = module
+ours: the generator refuses: R has a field A: it has the attribute JsonNumberHandling, which this generator doesn't support
+plugin: compiles
+note: the plugin writes a number.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { [<JsonNumberHandling(JsonNumberHandling.WriteAsString)>] A : int }
+
+=== itself
+types: R = module
+ours: the generator refuses: R has a field A: its type is R itself, and a toJsonNode that is in a module can't call itself. Choose "extension" for R instead
+plugin: does not compile: FS0039
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { A : R list }
+
+=== a_later_type
+types: R = module, S = module
+ours: the generator refuses: R has a field A: its type is S, whose toJsonNode comes after this one
+plugin: does not compile: FS0039
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { A : S }
+
+and [<JsonSerialize>] S = { B : int }
+
+=== a_key_that_is_a_number
+types: R = module
+ours: the generator refuses: R has a field A: a dictionary whose key is neither `string` nor `Uri`
+plugin: compiles
+note: `json-parse` could not read it.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { A : Map<int, int> }
+
+=== a_type_that_is_a_function
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: Fun
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { A : int -> int }
+
+=== an_option_of_an_option
+types: R = module
+ours: the generator refuses: R has a field A: a nullable type in a nullable type
+plugin: fails: We don't support nested nullable types, because we can't tell the difference between None and Some None: int32 option
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { A : int option option }
+
+=== extension_data_of_another_dictionary
+types: R = module
+ours: the generator refuses: R has a field A: it is JsonExtensionData, and its type is no `Dictionary<string, _>`
+plugin: fails: Expected JsonExtensionData to be a Dictionary<string, something>
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = { [<JsonExtensionData>] A : IDictionary<string, int> }
+
+=== a_field_with_no_name
+types: U = module
+ours: the generator refuses: U has a case A: it has a field with no name to give it in JSON
+plugin: fails: 
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type U = A of int
+
+=== an_enum_of_int64s
+types: E = module
+ours: the generator refuses: E has a case A: its value is 1L, which isn't an int32
+plugin: compiles
+note: `json-parse` could not read it.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type E = A = 1L
+
+=== an_enum_with_a_name_for_a_value
+types: E = module
+ours: the generator refuses: E has a case A: its value isn't a number
+plugin: compiles
+note: the value is in the generated file as it is in the source.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+module Names =
+    [<Literal>]
+    let One = 1
+
+[<JsonSerialize>]
+type E = A = Names.One
+
+=== a_name_with_no_module
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the name Name, and this generator can't tell what that is. It can for a `[<Literal>]` in a module that is before the type in the same file, if there is no `open` in between, and no other module of that name in the file. Otherwise, use a string
+plugin: compiles
+note: the plugin writes "b" as the name. It has every `open`, and in the source the second comes after the type.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+module First =
+    [<Literal>]
+    let Name = "a"
+
+module Second =
+    [<Literal>]
+    let Name = "b"
+
+open First
+
+[<JsonSerialize>]
+type R = { [<JsonPropertyName(Name)>] A : int }
+
+open Second
+
+=== a_name_after_an_open
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the name Names.Name, and this generator can't tell what that is. It can for a `[<Literal>]` in a module that is before the type in the same file, if there is no `open` in between, and no other module of that name in the file. Otherwise, use a string
+plugin: compiles
+note: `Other` could have a module `Names` too.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+module Names =
+    [<Literal>]
+    let Name = "a"
+
+module Other =
+    let x = 3
+
+open Other
+
+[<JsonSerialize>]
+type R = { [<JsonPropertyName(Names.Name)>] A : int }
+
+=== a_name_in_one_of_two_modules
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the name Names.Name, and this generator can't tell what that is. It can for a `[<Literal>]` in a module that is before the type in the same file, if there is no `open` in between, and no other module of that name in the file. Otherwise, use a string
+plugin: compiles
+note: in the source, F# has opened `Other` by itself, so the name is "b".
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+module Names =
+    [<Literal>]
+    let Name = "a"
+
+[<AutoOpen>]
+module Other =
+    module Names =
+        [<Literal>]
+        let Name = "b"
+
+[<JsonSerialize>]
+type R = { [<JsonPropertyName(Names.Name)>] A : int }
+
+=== a_name_of_no_literal
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the name Names.Name, whose value has another name. Use a string instead
+plugin: compiles
+note: this generator does not follow a name to a name.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+module Names =
+    [<Literal>]
+    let First = "a"
+
+    [<Literal>]
+    let Name = First
+
+[<JsonSerialize>]
+type R = { [<JsonPropertyName(Names.Name)>] A : int }
+
+=== two_fields_with_one_name
+types: R = module
+ours: the generator refuses: R has a field B: it has the same name in JSON as another field
+plugin: compiles
+note: the plugin gives a function that always fails.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+module Names =
+    [<Literal>]
+    let Name = "a"
+
+[<JsonSerialize>]
+type R =
+    {
+        A : int
+        [<JsonPropertyName(Names.Name + "")>]
+        B : int
+    }
+
+=== two_fields_of_a_case_with_one_name
+types: U = module
+ours: the generator refuses: U has a case A: it has a field Of: it has the same name in JSON as another field
+plugin: compiles
+note: the plugin gives a function that fails for an `A`.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type U = A of ``of`` : int * Of : int
+
+=== two_cases_with_one_name_after_a_sum
+types: U = module
+ours: the generator refuses: U has a case B: it has the same name in JSON as another case
+plugin: compiles
+note: a parser would read a `B` as an `A`.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type U =
+    | A
+    | [<JsonPropertyName("a" + "")>] B
+
+=== two_cases_with_one_name
+types: U = module
+ours: the generator refuses: U has a case B: it has the same name in JSON as another case
+plugin: compiles
+note: a parser would read a `B` as an `A`.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type U =
+    | A
+    | [<JsonPropertyName "a">] B of count : int
+
+=== two_fields_for_the_rest
+types: R = module
+ours: the generator refuses: R has several fields that are JsonExtensionData, and .NET allows one
+plugin: compiles
+note: `json-parse` could not say which field an entry was from.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R =
+    {
+        [<JsonExtensionData>]
+        A : Dictionary<string, int>
+        [<JsonExtensionData>]
+        B : Dictionary<string, string>
+    }
+
+=== an_abbreviation
+types: R = module
+ours: the generator refuses: R is no record, union or enum
+plugin: gives nothing
+note: the plugin passes over it.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonSerialize>]
+type R = int

@@ -163,3 +163,19 @@ pub fn match_with(scrutinee: E, first: MatchClause<V>, rest: Vec<MatchClause<V>>
         clauses: Vec1::new(first, rest),
     }
 }
+
+/// `match local with null -> raise (System.ArgumentNullException ("local", message)) | local -> body`
+pub fn not_null(local: &str, message: String, body: E) -> E {
+    let error = call_with(
+        var("System.ArgumentNullException"),
+        Vec2::new(string(local), string(message), Vec::new()),
+    );
+    match_with(
+        var(local),
+        clause(
+            Pat::Null,
+            apply(var("Microsoft.FSharp.Core.Operators.raise"), error),
+        ),
+        vec![clause(Pat::Name(path(local)), body)],
+    )
+}

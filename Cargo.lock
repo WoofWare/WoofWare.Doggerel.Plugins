@@ -76,11 +76,18 @@ dependencies = [
 name = "doggerel-json-parse"
 version = "0.1.0"
 dependencies = [
- "borzoi-cst",
- "borzoi-generator",
  "borzoi-generator-author",
  "borzoi-print",
- "borzoi-print-wire",
+ "borzoi-syntax-wire",
+ "doggerel-shared",
+]
+
+[[package]]
+name = "doggerel-json-serialize"
+version = "0.1.0"
+dependencies = [
+ "borzoi-generator-author",
+ "borzoi-print",
  "borzoi-syntax-wire",
  "doggerel-shared",
 ]
@@ -138,13 +145,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "json-parse-driver"
+name = "json-driver"
 version = "0.1.0"
 dependencies = [
  "borzoi-cst",
  "borzoi-generator",
  "borzoi-print-wire",
  "doggerel-json-parse",
+ "doggerel-json-serialize",
+ "doggerel-shared",
 ]
 
 [[package]]
