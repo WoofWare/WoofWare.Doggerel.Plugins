@@ -16,6 +16,7 @@ InternalTypeExtension = "extension"
 ToGetExtensionMethod = "extension"
 ContainsABigInt = "extension"
 ContainsNumberHandling = "extension"
+CultureSensitive = "extension"
 
 [[output]]
 file = "PureGymDto.fs"
@@ -74,6 +75,9 @@ UnionOfNullable = "extension"
 CollectRemaining = "extension"
 OuterCollectRemaining = "extension"
 "Type whose name needs backticks" = "extension"
+ContainsADateTime = "extension"
+MapsFromUri = "extension"
+NestedCollections = "extension"
 
 [[output]]
 file = "Dictionaries.fs"
