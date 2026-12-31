@@ -105,7 +105,7 @@
 //!
 //! This began as a port of the `JsonParse` plugin of WoofWare.Myriad.Plugins. The plugin chooses
 //! types by the attribute `[<JsonParse>]`, which this generator ignores. The parsers themselves are
-//! the same as in version 11.0.16 of the plugin, and the tests compare them. That includes some
+//! the same as in version 11.0.21 of the plugin, and the tests compare them. That includes some
 //! behaviour that may surprise you:
 //!
 //! * `JsonNumberHandling` with any single name from that enum except `Strict` means

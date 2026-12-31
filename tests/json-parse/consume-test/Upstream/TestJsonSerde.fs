@@ -186,6 +186,77 @@ module TestJsonSerde =
 
         property |> Prop.forAll (Arb.fromGen bigIntGen) |> Check.QuickThrowOnFailure
 
+    [<TestCase(DateTimeKind.Utc)>]
+    [<TestCase(DateTimeKind.Local)>]
+    [<TestCase(DateTimeKind.Unspecified)>]
+    let ``A DateTime roundtrips with its kind`` (kind : DateTimeKind) =
+        let record =
+            {
+                Time = DateTime (2024, 7, 1, 17, 54, 0, 123, kind)
+            }
+
+        let actual =
+            (ContainsADateTime.toJsonNode record).ToJsonString ()
+            |> JsonNode.Parse
+            |> ContainsADateTime.jsonParse
+
+        actual |> shouldEqual record
+        // Two `DateTime`s can be equal and differ in this.
+        actual.Time.Kind |> shouldEqual kind
+
+    [<TestCase "https://example.com/a%20">]
+    [<TestCase "https://example.com/%C3%A9?a=%20b#%7E">]
+    [<TestCase "relative/a%20">]
+    let ``A Uri that is the key of a map keeps its escapes`` (uri : string) =
+        let uri = Uri (uri, UriKind.RelativeOrAbsolute)
+        let map = Dictionary ()
+        map.Add (uri, 1)
+        let nested = Dictionary ()
+        nested.Add (uri, [ readOnlyDict [ uri, 2 ] ])
+
+        let record =
+            {
+                Map = map
+                Nested = nested
+            }
+
+        let node = MapsFromUri.toJsonNode record
+        let written = uri.OriginalString
+
+        node.["map"].AsObject ()
+        |> Seq.map _.Key
+        |> Seq.toList
+        |> shouldEqual [ written ]
+
+        node.["nested"].[written].[0].AsObject ()
+        |> Seq.map _.Key
+        |> Seq.toList
+        |> shouldEqual [ written ]
+
+        if uri.IsAbsoluteUri then
+            let read = node.ToJsonString () |> JsonNode.Parse |> MapsFromUri.jsonParse
+            read.Map.Keys |> Seq.toList |> shouldEqual [ uri ]
+
+    [<Test>]
+    let ``Collections inside collections roundtrip`` () =
+        let time = DateTimeOffset (2024, 7, 1, 17, 54, 0, TimeSpan.FromHours 1.0)
+
+        let record =
+            {
+                Offsets = [ time ]
+                NullablesInLists = [ [ Nullable 1 ; Nullable () ] ; [] ]
+                NullablesInMaps = Map.ofList [ "a", [ Nullable () ; Nullable 2 ] ]
+                OptionalOffsets = Some [ time ]
+                NullableOffset = Nullable time
+                NullableOffsets = [ Nullable time ; Nullable () ]
+                Deep = [| Map.ofList [ "b", [ Some time ; None ] ] |]
+            }
+
+        (NestedCollections.toJsonNode record).ToJsonString ()
+        |> JsonNode.Parse
+        |> NestedCollections.jsonParse
+        |> shouldEqual record
+
     [<Test>]
     let ``Serialising a JsonNode field clones it rather than re-parenting the input`` () =
         let payload = JsonNode.Parse """{"x":1}"""

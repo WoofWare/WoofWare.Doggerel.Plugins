@@ -4,8 +4,8 @@ use borzoi_print::names::LongIdent;
 use borzoi_print::tree::{Expr, MatchClause, Pat, Type};
 use borzoi_print::vec::{Vec1, Vec2};
 use doggerel_shared::build::{
-    E, V, apply, call, call_generic, call_with, case, clause, if_else, infix, lambda, let_in,
-    linear, match_with, name, path, pipe, string, unit, var,
+    E, V, apply, call, call_generic, call_with, case, clause, if_else, infix, invariant_culture,
+    lambda, let_in, linear, match_with, name, path, pipe, string, unit, var,
 };
 use doggerel_shared::json::{Absent, Json, Key, Keyed, Number, Text, Value};
 
@@ -20,6 +20,13 @@ fn get_value(node: &str, ty: &str) -> E {
 /// `node.AsValue().GetValue<string> () |> parse`
 fn from_string(node: &str, parse: &str) -> E {
     pipe(get_value(node, "string"), var(parse))
+}
+
+/// `ty.Parse (node.AsValue().GetValue<string> (), CultureInfo.InvariantCulture, …)`
+fn parsed(node: &str, ty: &str, rest: Vec<E>) -> E {
+    let text = get_value(node, "string");
+    let args = Vec2::new(text, invariant_culture(), rest);
+    call_with(var(&format!("{ty}.Parse")), args)
 }
 
 /// The number that `node` is. With `handling`, the argument of the field's
@@ -37,7 +44,11 @@ fn read_number(number: Number, handling: Option<&E>, node: &str) -> E {
         string("cannot be converted to"),
     );
     let may_be_string = infix(handling.clone(), "=", var(ALLOW_READING_FROM_STRING));
-    let parse = from_string(node, &format!("{system}.Parse"));
+    let parse = match number.system {
+        // This is the same in every culture, and can't be given one.
+        "Boolean" => apply(var("System.Boolean.Parse"), get_value(node, "string")),
+        _ => parsed(node, &system, Vec::new()),
+    };
     let handler = if_else(
         is_the_error,
         if_else(may_be_string, parse, reraise()),
@@ -92,9 +103,13 @@ pub fn read(value: &Value, handling: Option<&E>, node: &str) -> E {
         pipe(pipe(array, apply(var("Seq.map"), element)), var(collect))
     };
     match value {
-        Value::DateOnly => from_string(node, "System.DateOnly.Parse"),
-        Value::DateTime(_) => from_string(node, "System.DateTime.Parse"),
-        Value::DateTimeOffset => from_string(node, "System.DateTimeOffset.Parse"),
+        Value::DateOnly => parsed(node, "System.DateOnly", Vec::new()),
+        Value::DateTime(_) => {
+            // Without this, a time in UTC is converted to the machine's time zone.
+            let style = var("System.Globalization.DateTimeStyles.RoundtripKind");
+            parsed(node, "System.DateTime", vec![style])
+        }
+        Value::DateTimeOffset => parsed(node, "System.DateTimeOffset", Vec::new()),
         Value::Guid => from_string(node, "System.Guid.Parse"),
         Value::Uri => from_string(node, "System.Uri"),
         Value::Number(number) => read_number(*number, handling, node),
@@ -150,7 +165,7 @@ pub fn read(value: &Value, handling: Option<&E>, node: &str) -> E {
             Vec2::new(
                 call(var(&format!("{node}.ToJsonString"))),
                 var("System.Globalization.NumberStyles.Float"),
-                vec![var("System.Globalization.CultureInfo.InvariantCulture")],
+                vec![invariant_culture()],
             ),
         ),
         Value::JsonNode(_) => var(node),

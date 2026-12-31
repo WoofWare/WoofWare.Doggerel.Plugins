@@ -1,6 +1,6 @@
 The files in this directory and in `../consume-test/Upstream` are unchanged copies from
 [WoofWare.Myriad](https://github.com/Smaug123/WoofWare.Myriad), at commit
-`c6a5d31d762fdd98ef659ccf8e7a491686516279`. They are under its licence, MIT (see `LICENSE`).
+`40409121cd2b67935994bc8707bfdac9ad78e8f5`. They are under its licence, MIT (see `LICENSE`).
 
 | Here | There |
 | --- | --- |

@@ -80,6 +80,11 @@ pub fn at(func: &str, args: Vec1<Type>) -> E {
     }
 }
 
+/// .NET's invariant culture. JSON is the same in every culture, so what reads or writes it has to say so.
+pub fn invariant_culture() -> E {
+    var("System.Globalization.CultureInfo.InvariantCulture")
+}
+
 /// `lhs op rhs`
 pub fn infix(lhs: E, op: &str, rhs: E) -> E {
     let op = Operator::new(op).ok().and_then(InfixOperator::new);
