@@ -11,8 +11,8 @@ cargo build --release -p doggerel-json-parse --lib --target wasm32-unknown-unkno
 `nix develop` gives you a shell with these and a .NET SDK. `cargo test` runs the quick tests. There are
 two more sets of tests, and the comment at the top of each script says what it needs:
 
-- `tests/json-parse/run.sh` compares the generator with the original plugin.
-- `tests/json-parse/package.sh` packs the generator as a NuGet package, and uses the package in a new
+- `tests/json/run.sh` compares the generators with the original plugins.
+- `tests/json/package.sh` packs a generator as a NuGet package, and uses the package in a new
   project.
 
 Both need `doggerel`. `tools/doggerel.sh DIRECTORY` downloads the version in `doggerel-version.txt` from
@@ -20,20 +20,21 @@ nuget.org. That version and the borzoi commit in `Cargo.toml` have to use the sa
 them together.
 
 Each package contains the licence notices of the libraries in it. If `Cargo.lock` or the version of
-Rust changes, update them with:
+Rust changes, update them for each package:
 
 ```sh
 python3 -I tools/notices.py doggerel-json-parse packages/json-parse/THIRD-PARTY-NOTICES.txt
+python3 -I tools/notices.py doggerel-json-serialize packages/json-serialize/THIRD-PARTY-NOTICES.txt
 ```
 
 ## Releasing
 
-To release the latest commit on `main` as `WoofWare.Doggerel.Plugins.JsonParse`, choose "Run workflow"
-for the workflow `CI`.
+To release a package from the latest commit on `main`, choose "Run workflow" for the workflow `CI`, and
+then the package. Each package has versions of its own.
 
 The version comes from the source.
 [Nerdbank.GitVersioning](https://github.com/dotnet/Nerdbank.GitVersioning) takes the first two numbers
-from `packages/json-parse/version.json`. The third is the number of commits, since those two were last
+from `version.json` in the package's directory. The third is the number of commits, since those two were last
 changed, that changed something the package is made from. To see the version of a commit without
 releasing it, look at the name of the package that the job `Pack` uploads. Away from `main`, versions
 end with the commit, as in `0.1.2-g1a2b3c4d5e`, and can't be released.

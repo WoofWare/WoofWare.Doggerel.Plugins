@@ -1,10 +1,10 @@
 name: CI
 
-# Nothing is published automatically. To release the package
-# `WoofWare.Doggerel.Plugins.JsonParse`, run this workflow by hand on `main`.
+# Nothing is published automatically. To release a package, run this workflow by
+# hand on `main`, and choose the package.
 # CONTRIBUTING.md has the details.
 #
-# The package's version comes from the source: see `packages/json-parse/version.json`.
+# A package's version comes from the source: see `version.json` in its directory.
 # So a commit always has the same version, and each version can only be released
 # once.
 on:
@@ -13,6 +13,14 @@ on:
   merge_group:
     types: [checks_requested]
   workflow_dispatch:
+    inputs:
+      package:
+        description: The package to release (only from main)
+        type: choice
+        required: true
+        options:
+          - WoofWare.Doggerel.Plugins.JsonParse
+          - WoofWare.Doggerel.Plugins.JsonSerialize
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
@@ -24,7 +32,8 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
-  NAME: WoofWare.Doggerel.Plugins.JsonParse
+  # The package that this run releases, if it releases one.
+  NAME: ${{ inputs.package }}
 
 jobs:
   lint:
@@ -44,13 +53,15 @@ jobs:
         run: nix develop --command cargo clippy --locked --all-targets -- -D warnings
       - name: Shellcheck
         run: nix develop --command bash -c 'shellcheck tools/*.sh tests/*/*.sh'
-      - name: Check the package's licence notices
+      - name: Check the packages' licence notices
         run: |
-          nix develop --command python3 -I tools/notices.py doggerel-json-parse \
-            packages/json-parse/THIRD-PARTY-NOTICES.txt --check
+          for generator in json-parse json-serialize; do
+            nix develop --command python3 -I tools/notices.py "doggerel-$generator" \
+              "packages/$generator/THIRD-PARTY-NOTICES.txt" --check
+          done
 
   test:
-    name: Compare json-parse with the plugin
+    name: Compare with the plugins
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -62,15 +73,26 @@ jobs:
         run: tools/doggerel.sh "$RUNNER_TEMP/doggerel"
       - name: Quick tests
         run: nix develop --command cargo test --locked
-      - name: Compare with the plugin
-        run: DOGGEREL="$RUNNER_TEMP/doggerel/doggerel" nix develop --command tests/json-parse/run.sh
+      - name: Compare with the plugins
+        run: DOGGEREL="$RUNNER_TEMP/doggerel/doggerel" nix develop --command tests/json/run.sh
 
   pack:
-    name: Pack
+    name: Pack ${{ matrix.generator }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+    strategy:
+      matrix:
+        include:
+          - generator: json-parse
+            module: doggerel_json_parse
+            package: WoofWare.Doggerel.Plugins.JsonParse
+          - generator: json-serialize
+            module: doggerel_json_serialize
+            package: WoofWare.Doggerel.Plugins.JsonSerialize
+    env:
+      GENERATOR: ${{ matrix.generator }}
+      MODULE: ${{ matrix.module }}
+      PACKAGE: ${{ matrix.package }}
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -80,30 +102,23 @@ jobs:
         uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
       - name: Pack
         run: |
-          nix develop --command cargo build --locked --release -p doggerel-json-parse --lib \
+          nix develop --command cargo build --locked --release -p "doggerel-$GENERATOR" --lib \
             --target wasm32-unknown-unknown
-          nix develop --command dotnet pack "packages/json-parse/$NAME.csproj" \
-            "-p:GeneratorModule=$PWD/target/wasm32-unknown-unknown/release/doggerel_json_parse.wasm" \
+          nix develop --command dotnet pack "packages/$GENERATOR/$PACKAGE.csproj" \
+            "-p:GeneratorModule=$PWD/target/wasm32-unknown-unknown/release/$MODULE.wasm" \
             "-p:PackageOutputPath=$RUNNER_TEMP/packages"
-      - name: Find the version
-        id: version
-        run: |
-          package=$(basename "$RUNNER_TEMP/packages/$NAME".*.nupkg .nupkg)
-          echo "version=${package#"$NAME".}" >> "$GITHUB_OUTPUT"
       - name: Upload the package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: package
+          name: ${{ matrix.package }}
           path: ${{ runner.temp }}/packages
           if-no-files-found: error
       # This is the package that a release publishes.
       - name: Use the package in a new project
-        env:
-          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           tools/doggerel.sh "$RUNNER_TEMP/doggerel"
-          nix develop --command tests/json-parse/package.sh "$RUNNER_TEMP/doggerel" \
-            "$RUNNER_TEMP/packages/$NAME.$PACKAGE_VERSION.nupkg"
+          nix develop --command tests/json/package.sh "$GENERATOR" "$RUNNER_TEMP/doggerel" \
+            "$RUNNER_TEMP/packages/$PACKAGE".*.nupkg
 
   all-required-checks-complete:
     if: ${{ always() }}
@@ -121,6 +136,8 @@ jobs:
   attest:
     name: Attest
     needs: [pack, all-required-checks-complete]
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'WoofWare/WoofWare.Doggerel.Plugins' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -132,15 +149,18 @@ jobs:
       # The comparison above ignores case, so it accepts a branch called `Main`.
       - name: Check that this is main
         run: '[[ "$GITHUB_REF" == refs/heads/main ]]'
-      # Away from `main`, versions end with the commit, as in `0.1.2-g1a2b3c4d5e`.
-      - name: Check that this is a version to release
-        env:
-          PACKAGE_VERSION: ${{ needs.pack.outputs.version }}
-        run: '[[ "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - name: Download the package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: package
+          name: ${{ inputs.package }}
+      # Away from `main`, versions end with the commit, as in `0.1.2-g1a2b3c4d5e`.
+      - name: Check that this is a version to release
+        id: version
+        run: |
+          package=$(basename "$NAME".*.nupkg .nupkg)
+          version=${package#"$NAME".}
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Attest build provenance
         uses: actions/attest-build-provenance@a2bbfa25375fe432b6a289bc6b6cd05ecd0c4c32 # v4.1.0
         with:
@@ -154,7 +174,7 @@ jobs:
   # and they can change while this runs. A package on nuget.org can't be taken back.
   tag:
     name: Tag
-    needs: [pack, attest]
+    needs: attest
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -163,7 +183,7 @@ jobs:
       - name: Tag
         env:
           GH_TOKEN: ${{ github.token }}
-          PACKAGE_VERSION: ${{ needs.pack.outputs.version }}
+          PACKAGE_VERSION: ${{ needs.attest.outputs.version }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/git/refs" \
             -f "ref=refs/tags/$NAME.$PACKAGE_VERSION" -f "sha=$GITHUB_SHA" || {
@@ -178,12 +198,12 @@ jobs:
   # nuget.org profile that owns the policy.
   nuget-publish:
     name: Publish to NuGet
-    needs: [pack, tag]
+    needs: [attest, tag]
     environment: main-deploy
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      PACKAGE_VERSION: ${{ needs.pack.outputs.version }}
+      PACKAGE_VERSION: ${{ needs.attest.outputs.version }}
     permissions:
       id-token: write
       attestations: write
@@ -194,7 +214,7 @@ jobs:
       - name: Download the package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: package
+          name: ${{ inputs.package }}
           path: ${{ runner.temp }}/package
       - name: Obtain a NuGet key
         id: login
@@ -225,19 +245,19 @@ jobs:
 
   github-release:
     name: Create the GitHub release
-    needs: [pack, nuget-publish]
+    needs: [attest, nuget-publish]
     environment: main-deploy
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      PACKAGE_VERSION: ${{ needs.pack.outputs.version }}
+      PACKAGE_VERSION: ${{ needs.attest.outputs.version }}
     permissions:
       contents: write
     steps:
       - name: Download the package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: package
+          name: ${{ inputs.package }}
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

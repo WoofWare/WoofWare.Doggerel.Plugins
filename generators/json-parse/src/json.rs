@@ -5,7 +5,7 @@ use borzoi_print::tree::{Expr, MatchClause, Pat, Type};
 use borzoi_print::vec::{Vec1, Vec2};
 use doggerel_shared::build::{
     E, V, apply, call, call_generic, call_with, case, clause, if_else, infix, invariant_culture,
-    lambda, let_in, linear, match_with, name, path, pipe, string, unit, var,
+    lambda, let_in, linear, match_with, name, not_null, path, pipe, string, unit, var,
 };
 use doggerel_shared::json::{Absent, Json, Key, Keyed, Number, Text, Value};
 
@@ -71,22 +71,9 @@ fn read_number(number: Number, handling: Option<&E>, node: &str) -> E {
 pub const ALLOW_READING_FROM_STRING: &str =
     "System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString";
 
-/// `match local with null -> raise (System.ArgumentNullException ("local", message)) | local -> body`
-fn not_null(local: &str, message: String, body: E) -> E {
-    let error = call_with(
-        var("System.ArgumentNullException"),
-        Vec2::new(string(local), string(message), Vec::new()),
-    );
-    match_with(
-        var(local),
-        clause(Pat::Null, apply(var("raise"), error)),
-        vec![clause(Pat::Name(path(local)), body)],
-    )
-}
-
 /// The value of type `value` that `node`, a name, is.
-pub fn read(value: &Value, handling: Option<&E>, node: &str) -> E {
-    let elements = |of: &Json, collect| {
+pub fn read(value: &Value<'_>, handling: Option<&E>, node: &str) -> E {
+    let elements = |of: &Json<'_>, collect| {
         let element = match of.absent {
             None => {
                 let message = format!(
@@ -224,7 +211,7 @@ pub fn required(property: &str) -> E {
 }
 
 /// The value of type `value`, or what `absent` has for none, that `node` is, an option of a node.
-fn read_nullable(absent: Absent, value: &Value, handling: Option<&E>, node: E) -> E {
+fn read_nullable(absent: Absent, value: &Value<'_>, handling: Option<&E>, node: E) -> E {
     let (nothing, something) = match absent {
         Absent::Option => (var("None"), "Some"),
         Absent::Nullable => (call(var("System.Nullable")), "System.Nullable"),
@@ -238,7 +225,7 @@ fn read_nullable(absent: Absent, value: &Value, handling: Option<&E>, node: E) -
 }
 
 /// The value of a field of type `ty`, which is `node`'s property `property`.
-pub fn read_property(ty: &Json, handling: Option<&E>, property: E) -> E {
+pub fn read_property(ty: &Json<'_>, handling: Option<&E>, property: E) -> E {
     let node = property_of_node(property.clone());
     match ty.absent {
         None => match_with(
