@@ -1,0 +1,11 @@
+[package]
+name = "json-parse-driver"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+borzoi-cst.workspace = true
+borzoi-generator = { workspace = true, features = ["host"] }
+borzoi-print-wire.workspace = true
+doggerel-json-parse.workspace = true

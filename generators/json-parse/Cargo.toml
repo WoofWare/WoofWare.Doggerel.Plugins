@@ -1,0 +1,20 @@
+[package]
+name = "doggerel-json-parse"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+borzoi-generator-author.workspace = true
+borzoi-print.workspace = true
+borzoi-syntax-wire.workspace = true
+
+[dev-dependencies]
+borzoi-cst.workspace = true
+borzoi-generator = { workspace = true, features = ["host"] }
+borzoi-print-wire.workspace = true
+
+# `cdylib` is the WebAssembly module that `doggerel` runs, and `rlib` is for the tests.
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false

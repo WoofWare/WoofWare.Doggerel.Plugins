@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The types that WoofWare.Myriad's tests use, with parsers from this generator instead of from the
+    plugin. The properties below are the same as in WoofWare.Myriad's `ConsumePlugin.fsproj`.
+    `../run.sh consume` creates `Generated`, `Serialize*.fs` and the generator's module.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <OtherFlags>--reflectionfree $(OtherFlags)</OtherFlags>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../plugin/JsonRecord.fs" />
+    <Compile Include="Generated/Json.fs" />
+    <!--
+      Both `Serialize*.fs` files contain `toJsonNode` functions for the same types, which another
+      plugin generated. The tests use them to check that a value survives a round trip.
+    -->
+    <Compile Include="SerializeJson.fs" />
+    <Compile Include="../plugin/PureGymDto.fs" />
+    <Compile Include="Generated/PureGymDto.fs" />
+    <Compile Include="../plugin/Vault.fs" />
+    <Compile Include="Generated/Vault.fs" />
+    <Compile Include="../plugin/SerializationAndDeserialization.fs" />
+    <Compile Include="Generated/Serde.fs" />
+    <Compile Include="SerializeSerde.fs" />
+    <Compile Include="Dictionaries.fs" />
+    <Compile Include="Generated/Dictionaries.fs" />
+    <Compile Include="Modules.fs" />
+    <Compile Include="Generated/Modules.fs" />
+    <Compile Include="NamedModule.fs" />
+    <Compile Include="Generated/NamedModule.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RestEase" Version="1.6.4" />
+    <!-- Only the files in `../plugin` need this. The generator ignores the attributes in it. -->
+    <PackageReference Include="WoofWare.Myriad.Plugins.Attributes" Version="3.11.7" />
+  </ItemGroup>
+
+</Project>

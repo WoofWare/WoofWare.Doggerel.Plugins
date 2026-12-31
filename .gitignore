@@ -1,0 +1,10 @@
+/target
+bin/
+obj/
+
+# Created by `tests/json-parse/run.sh consume`.
+/tests/json-parse/consume/Generated/
+/tests/json-parse/consume/Serialize*.fs
+/tests/json-parse/consume/json_parse.wasm
+
+.idea/

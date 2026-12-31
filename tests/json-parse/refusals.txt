@@ -1,0 +1,1025 @@
+What the generator refuses. Each entry has the types that the manifest chooses; the generator's
+reason, after the words that every one starts with; what the plugin does with the same file; a note,
+if the plugin does not fail; and the file. The file has the plugin's mark on the types that are
+chosen, which the generator ignores.
+
+The plugin fails, with the first line of its message; or gives nothing; or gives a file that does
+not compile beside the source, with F#'s errors; or gives one that compiles.
+
+`cargo test` holds the generator to this, and `run.sh refusals` the plugin.
+
+=== an_abbreviation
+types: R = module
+ours: the generator refuses: R is no record, union or enum
+plugin: gives nothing
+note: the plugin passes over it.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R = int
+
+=== a_class
+types: R = module
+ours: the generator refuses: R is no record, union or enum
+plugin: gives nothing
+note: the plugin passes over it.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R () =
+    member _.A = 3
+
+=== an_interface
+types: R = module
+ours: the generator refuses: R is no record, union or enum
+plugin: gives nothing
+note: the plugin passes over it.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    abstract A : int
+
+=== an_exception
+types: E = module
+ours: the generator refuses: E is an exception
+plugin: gives nothing
+note: the plugin passes over it.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+exception E of a : int
+
+=== in_a_nested_module
+types: R = module
+ours: the generator refuses: R is in a module, and F# has no way to add a function to that from another file. Choose "extension" for it instead
+plugin: gives nothing
+note: the plugin passes over it.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+module M =
+    [<JsonParse>]
+    type R = { A : int }
+
+=== in_a_named_module
+types: R = module
+ours: the generator refuses: R is in a module, and F# has no way to add a function to that from another file. Choose "extension" for it instead
+plugin: does not compile: FS0247 of the source
+---
+module N.M
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R = { A : int }
+
+=== in_no_namespace
+types: R = module
+ours: the generator refuses: R is in no namespace
+plugin: does not compile: FS0222 FS0039
+---
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R = { A : int }
+
+=== in_the_global_namespace
+types: R = module
+ours: the generator refuses: R is in `namespace global`
+plugin: does not compile: FS0010
+---
+namespace global
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R = { A : int }
+
+=== in_a_namespace_that_starts_in_backticks
+types: R = module
+ours: the generator refuses: R is in a namespace whose first name, ``a b``, loses its backticks in the plugin's file
+plugin: does not compile: FS0010 FS0201
+---
+namespace ``a b``.N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R = { A : int }
+
+=== in_a_namespace_that_starts_in_needless_backticks
+types: R = module
+ours: the generator refuses: R is in a namespace whose first name, ``N``, loses its backticks in the plugin's file
+plugin: compiles
+note: which backticks are needed is for F#'s own table of words, so none are taken.
+---
+namespace ``N``.O
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R = { A : int }
+
+=== type_parameters
+types: R = module
+ours: the generator refuses: R has type parameters
+plugin: does not compile: FS0033
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R<'a> = { A : int }
+
+=== a_measure_parameter
+types: R = module
+ours: the generator refuses: R has type parameters
+plugin: fails: Unrecognised type: App
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R<[<Measure>] 'u> = { A : int<'u> }
+
+=== a_type_in_parentheses
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: Paren (LongIdent (SynLongIdent ([int], [], [None])), (11,12--11,17))
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : (int)
+    }
+
+=== a_function
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: Fun
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : int -> int
+    }
+
+=== a_tuple
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: Tuple
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : int * int
+    }
+
+=== an_anonymous_record
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: AnonRecd
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : {| B : int |}
+    }
+
+=== an_unknown_generic_type
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: App
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : seq<int>
+    }
+
+=== an_unknown_generic_type_of_two
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: App
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : Result<int, string>
+    }
+
+=== an_array_of_two_dimensions
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: Array (2, LongIdent (SynLongIdent ([int], [], [None])), (11,12--11,18))
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : int[,]
+    }
+
+=== a_list_with_a_path
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: App
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : List.List<int>
+    }
+
+=== an_option_of_an_option
+types: R = module
+ours: the generator refuses: R has a field A: a nullable type in a nullable type
+plugin: fails: Nested nullable types are not supported, because we can't distinguish between None and Some None. int32 option
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : int option option
+    }
+
+=== a_nullable_in_an_option
+types: R = module
+ours: the generator refuses: R has a field A: a nullable type in a nullable type
+plugin: fails: Nested nullable types are not supported, because we can't distinguish between None and Some None. int32 Nullable
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : Nullable<int> option
+    }
+
+=== a_map_of_options_of_options
+types: R = module
+ours: the generator refuses: R has a field A: a nullable type in a nullable type
+plugin: fails: Nested nullable types are not supported
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : Map<string, int option option>
+    }
+
+=== a_key_that_is_a_number
+types: R = module
+ours: the generator refuses: R has a field A: a dictionary whose key is neither `string` nor `Uri`, which are all that the plugin reads a key as
+plugin: fails: Unable to parse the key type LongIdent (SynLongIdent ([int], [], [None])) of a JSON object. Keys are strings, and this plugin does not know how to convert to that from a string.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : Map<int, int>
+    }
+
+=== a_key_that_is_the_string_of_net
+types: R = module
+ours: the generator refuses: R has a field A: a dictionary whose key is neither `string` nor `Uri`, which are all that the plugin reads a key as
+plugin: fails: Unable to parse the key type LongIdent (SynLongIdent ([String], [], [None])) of a JSON object. Keys are strings, and this plugin does not know how to convert to that from a string.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : Map<String, int>
+    }
+
+=== a_unit_of_measure_of_a_decimal
+types: R = module
+ours: the generator refuses: R has a field A: a unit of measure on `decimal`, for which the plugin has none
+plugin: fails: unrecognised type for measure: System.Decimal
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<Measure>]
+type m
+
+[<JsonParse>]
+type R =
+    {
+        A : decimal<m>
+    }
+
+=== a_quotient_of_units
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: App
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<Measure>]
+type m
+
+[<JsonParse>]
+type R =
+    {
+        A : float<m/m>
+    }
+
+=== a_unit_with_a_path
+types: R = module
+ours: the generator refuses: R has a field A: a type that the plugin does not know
+plugin: fails: Unrecognised type: App
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+module Units =
+    [<Measure>]
+    type m
+
+[<JsonParse>]
+type R =
+    {
+        A : float<Units.m>
+    }
+
+=== itself
+types: R = module
+ours: the generator refuses: R has a field A: its type is R itself, and a jsonParse that is in a module can't call itself. Choose "extension" for R instead
+plugin: does not compile: FS0039
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        A : R list
+    }
+
+=== a_later_type
+types: R = module, S = module
+ours: the generator refuses: R has a field A: its type is S, whose jsonParse comes after this one
+plugin: does not compile: FS0039
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R = { A : S }
+
+and [<JsonParse>] S = { B : int }
+
+=== a_later_type_that_is_extended
+types: R = extension, S = extension
+ours: the generator refuses: R has a field A: its type is S, whose jsonParse comes after this one
+plugin: does not compile: FS0039
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse true>]
+type R = { A : S }
+
+and [<JsonParse true>] S = { B : int }
+
+=== extension_data_of_another_dictionary
+types: R = module
+ours: the generator refuses: R has a field A: it is JsonExtensionData, and its type is no `Dictionary<string, _>`
+plugin: fails: Expected JsonExtensionData to be Dictionary<string, _>
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonExtensionData>]
+        A : IDictionary<string, int>
+    }
+
+=== extension_data_with_another_key
+types: R = module
+ours: the generator refuses: R has a field A: it is JsonExtensionData, and its type is no `Dictionary<string, _>`
+plugin: fails: Expected JsonExtensionData to be Dictionary<string, _>
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonExtensionData>]
+        A : Dictionary<Uri, int>
+    }
+
+=== extension_data_of_no_dictionary
+types: R = module
+ours: the generator refuses: R has a field A: it is JsonExtensionData, and its type is no `Dictionary<string, _>`
+plugin: fails: Expected JsonExtensionData to be Dictionary<string, _>
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonExtensionData>]
+        A : int
+    }
+
+=== a_name_with_half_a_character
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the string "a\ud800b", which has half of a character in it
+plugin: compiles
+note: the printer that this generator uses can't write half of a character.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName "a\ud800b">]
+        A : int
+    }
+
+=== a_name_with_a_large_decimal_escape
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the string "a\256", which has a decimal escape of more than 255
+plugin: compiles
+note: F# warns that it will refuse this escape in future.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName("a\256")>]
+        A : int
+    }
+
+=== a_name_with_an_expression_in_it
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has an interpolated string with something in it
+plugin: does not compile: FS0267 of the source
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName($"a{3}")>]
+        A : int
+    }
+
+=== a_name_with_a_percent_sign_as_an_escape
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the string $"a\u0025b", which has a single % in it
+plugin: does not compile: FS3376 FS0267 of the source
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName($"a\u0025b")>]
+        A : int
+    }
+
+=== a_name_with_two_dollar_signs
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the string $$"""a{b}""", which starts with more than one $
+plugin: compiles
+note: the plugin's file is right. The escapes in these strings depend on the number of dollar signs.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName($$"""a{b}""")>]
+        A : int
+    }
+
+=== a_name_that_is_a_number
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the constant 3, which is no string
+plugin: does not compile: FS0001 FS0267
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName 3>]
+        A : int
+    }
+
+=== a_name_that_is_a_call
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has something other than strings and names
+plugin: does not compile: FS0267 of the source
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName(string "a")>]
+        A : int
+    }
+
+=== no_name
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has no argument
+plugin: does not compile: FS0001 FS0267 FS0041 FS0072
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName>]
+        A : int
+    }
+
+=== a_name_that_is_a_variable
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the name node, which is a variable of the generated function
+plugin: does not compile: FS0041 FS0001 FS0072
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<AutoOpen>]
+module Names =
+    [<Literal>]
+    let node = "a"
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName(node)>]
+        A : int
+    }
+
+=== a_name_that_is_a_field_s_variable
+types: R = module
+ours: the generator refuses: R has a field A: its JsonPropertyName has the name arg_1, which is a variable of the generated function
+plugin: compiles
+note: it is the value of the field B in the plugin's file, and not the constant.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<AutoOpen>]
+module Names =
+    [<Literal>]
+    let arg_1 = "a"
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonPropertyName(arg_1)>]
+        A : int
+        B : string
+    }
+
+=== a_number_handling_that_is_a_number
+types: R = module
+ours: the generator refuses: R has a field A: its JsonNumberHandling has something other than strings and names
+plugin: compiles
+note: the plugin's file is right. Nothing but strings and names is read.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        [<JsonNumberHandling(enum 1)>]
+        A : int
+    }
+
+=== a_type_that_is_a_variable
+types: v = module, R = module
+ours: the generator refuses: R has a field A: the name v, which is a variable of the generated function
+plugin: compiles
+note: the plugin's file is right here, and is not where the field is an option.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type v = { B : int }
+
+[<JsonParse>]
+type R =
+    {
+        A : v
+    }
+
+=== a_letter_of_two_lower_cases
+types: R = module
+ours: the generator refuses: R has a field İ: the letter İ, whose lower case in .NET is not known
+plugin: compiles
+note: .NET leaves the letter as it is, and Rust does not.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        İ : int
+    }
+
+=== a_letter_of_a_small_block
+types: R = module
+ours: the generator refuses: R has a field Ꭰ: the letter Ꭰ, whose lower case in .NET is not known
+plugin: compiles
+note: the plugin's file is right. Only the letters that .NET and Rust are known to agree on are read.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R =
+    {
+        Ꭰ : int
+    }
+
+=== a_field_with_no_name
+types: U = module
+ours: the generator refuses: U has a case A: it has a field with no name, by which to find it in JSON
+plugin: fails: WoofWare.Myriad requires union cases to have identifiers on each field.
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type U =
+    | A of int
+    | B
+
+=== a_case_that_is_a_function_s_type
+types: U = module
+ours: the generator refuses: U has a case A: it is given as a function's type
+plugin: fails: unexpected FullType union
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type U =
+    | A : int -> U
+    | B
+
+=== an_attribute_on_a_case_s_field
+types: U = module
+ours: the input "source" is not F# 11.0: expected a field type after `of`, at byte 157
+plugin: fails: ParseException
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type U =
+    | A of [<JsonPropertyName "b">] a : int
+    | B
+
+=== an_enum_of_characters
+types: E = module
+ours: the generator refuses: E has a case A: its value is 'a', and what the plugin writes is for an `int32`
+plugin: does not compile: FS0001
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type E =
+    | A = 'a'
+    | B = 'b'
+
+=== an_enum_of_int64s
+types: E = module
+ours: the generator refuses: E has a case A: its value is 1L, and what the plugin writes is for an `int32`
+plugin: does not compile: FS0001
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type E =
+    | A = 1L
+    | B = 2L
+
+=== a_union_that_is_a_variable
+types: ty = module
+ours: the generator refuses: ty has the name ty, which is a variable of the generated function
+plugin: does not compile: FS0039
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type ty =
+    | A
+    | B
+
+=== an_enum_that_is_a_variable
+types: node = module
+ours: the generator refuses: node has the name node, which is a variable of the generated function
+plugin: does not compile: FS0039
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type node =
+    | A = 1
+    | B = 2
+
+=== two_types_whose_names_are_one_and_its_module
+types: R = module, RModule = module
+ours: the generator refuses: the file: SectionsMayClash("RModule")
+plugin: does not compile: FS0250 of the source
+---
+namespace N
+
+open System
+open System.Collections.Generic
+open System.Text.Json.Serialization
+open WoofWare.Myriad.Plugins
+
+[<JsonParse>]
+type R = { A : int }
+
+[<JsonParse>]
+type RModule = { A : int }
