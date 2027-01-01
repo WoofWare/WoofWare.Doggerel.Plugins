@@ -1,0 +1,248 @@
+version = 1
+directory = "Generated"
+
+[[output]]
+file = "Json.fs"
+generator = "json_parse.wasm"
+
+[output.inputs]
+source = "../plugin/JsonRecord.fs"
+
+[output.parameters.types]
+InnerType = "module"
+JsonRecordType = "module"
+InternalTypeNotExtension = "module"
+InternalTypeExtension = "extension"
+ToGetExtensionMethod = "extension"
+ContainsABigInt = "extension"
+ContainsNumberHandling = "extension"
+CultureSensitive = "extension"
+
+[[output]]
+file = "PureGymDto.fs"
+generator = "json_parse.wasm"
+
+[output.inputs]
+source = "../plugin/PureGymDto.fs"
+
+[output.parameters.types]
+GymOpeningHours = "module"
+GymAccessOptions = "module"
+GymLocation = "module"
+GymAddress = "module"
+Gym = "module"
+Member = "extension"
+GymAttendance = "module"
+MemberActivityDto = "module"
+SessionsAggregate = "module"
+VisitGym = "module"
+Visit = "module"
+SessionsSummary = "module"
+Sessions = "module"
+UriThing = "module"
+
+[[output]]
+file = "Vault.fs"
+generator = "json_parse.wasm"
+
+[output.inputs]
+source = "../plugin/Vault.fs"
+
+[output.parameters.types]
+JwtVaultAuthResponse = "module"
+JwtVaultResponse = "module"
+JwtSecretResponse = "module"
+
+[[output]]
+file = "Serde.fs"
+generator = "json_parse.wasm"
+
+[output.inputs]
+source = "../plugin/SerializationAndDeserialization.fs"
+
+[output.parameters.types]
+InnerTypeWithBoth = "extension"
+SomeEnum = "extension"
+AwkwardJsonNames = "extension"
+AwkwardJsonCase = "extension"
+AwkwardJsonEnum = "extension"
+JsonRecordTypeWithBoth = "extension"
+FirstDu = "extension"
+HeaderAndValue = "extension"
+Foo = "extension"
+CollectionsOfNullable = "extension"
+UnionOfNullable = "extension"
+CollectRemaining = "extension"
+OuterCollectRemaining = "extension"
+"Type whose name needs backticks" = "extension"
+ContainsADateTime = "extension"
+MapsFromUri = "extension"
+NestedCollections = "extension"
+
+[[output]]
+file = "Dictionaries.fs"
+generator = "json_parse.wasm"
+
+[output.inputs]
+source = "Dictionaries.fs"
+
+[output.parameters.types]
+Item = "module"
+Nested = "module"
+Nullables = "module"
+RestOfMaps = "module"
+RestOfOptions = "module"
+Choice = "module"
+
+[[output]]
+file = "Modules.fs"
+generator = "json_parse.wasm"
+
+[output.inputs]
+source = "Modules.fs"
+
+[output.parameters.types]
+"Modules.Person" = "module"
+"Modules.Leaf" = "module"
+"Bar.Leaf" = "extension"
+Kind = "extension"
+Shape = "extension"
+"Bar.Person" = "extension"
+"Deep.Rest" = "extension"
+"Modules.Bar.Deep.Tree" = "extension"
+"Hidden.Person" = "extension"
+Household = "extension"
+"Other.Person" = "module"
+
+[[output]]
+file = "NamedModule.fs"
+generator = "json_parse.wasm"
+
+[output.inputs]
+source = "NamedModule.fs"
+
+[output.parameters.types]
+Item = "extension"
+Person = "extension"
+
+[[output]]
+file = "SerializeJson.fs"
+generator = "json_serialize.wasm"
+
+[output.inputs]
+source = "../plugin/JsonRecord.fs"
+
+[output.parameters.types]
+InternalTypeNotExtensionSerial = "module"
+InternalTypeExtension = "extension"
+ContainsABigInt = "extension"
+ContainsAJsonNode = "module"
+
+[[output]]
+file = "SerializePureGymDto.fs"
+generator = "json_serialize.wasm"
+
+[output.inputs]
+source = "../plugin/PureGymDto.fs"
+
+[output.parameters.types]
+Member = "extension"
+
+[[output]]
+file = "SerializeSerde.fs"
+generator = "json_serialize.wasm"
+
+[output.inputs]
+source = "../plugin/SerializationAndDeserialization.fs"
+
+[output.parameters.types]
+InnerTypeWithBoth = "extension"
+SomeEnum = "extension"
+AwkwardJsonNames = "extension"
+AwkwardJsonCase = "extension"
+JsonRecordTypeWithBoth = "extension"
+FirstDu = "extension"
+HeaderAndValue = "extension"
+Foo = "extension"
+CollectionsOfNullable = "extension"
+UnionOfNullable = "extension"
+CollectRemainingSystemNullable = "extension"
+CollectRemaining = "extension"
+OuterCollectRemaining = "extension"
+CollectRemainingNullable = "module"
+"Type whose name needs backticks" = "extension"
+ContainsADateTime = "extension"
+MapsFromUri = "extension"
+NestedCollections = "extension"
+
+[[output]]
+file = "SerializeDictionaries.fs"
+generator = "json_serialize.wasm"
+
+[output.inputs]
+source = "Dictionaries.fs"
+
+[output.parameters.types]
+Item = "extension"
+Nested = "extension"
+Nullables = "extension"
+RestOfMaps = "extension"
+RestOfOptions = "extension"
+Choice = "extension"
+
+[[output]]
+file = "SerializeModules.fs"
+generator = "json_serialize.wasm"
+
+[output.inputs]
+source = "Modules.fs"
+
+[output.parameters.types]
+UsesConstants = "extension"
+Version = "extension"
+Kinds = "extension"
+HasKinds = "extension"
+"Modules.Person" = "extension"
+"Modules.Leaf" = "extension"
+"Bar.Leaf" = "extension"
+Kind = "extension"
+Shape = "extension"
+"Bar.Person" = "extension"
+"Deep.Rest" = "extension"
+"Modules.Bar.Deep.Tree" = "extension"
+"Hidden.Person" = "extension"
+Household = "extension"
+
+[[output]]
+file = "SerializeNamedModule.fs"
+generator = "json_serialize.wasm"
+
+[output.inputs]
+source = "NamedModule.fs"
+
+[output.parameters.types]
+Item = "extension"
+Person = "extension"
+
+[[output]]
+file = "SerializeOptions.fs"
+generator = "json_serialize.wasm"
+
+[output.inputs]
+source = "Options.fs"
+
+[output.parameters.types]
+Choice = "module"
+Named = "module"
+"Options.Outer.Twice" = "extension"
+
+[[output]]
+file = "ParseOptions.fs"
+generator = "json_parse.wasm"
+
+[output.inputs]
+source = "Options.fs"
+
+[output.parameters.types]
+Choice = "extension"
+Named = "extension"

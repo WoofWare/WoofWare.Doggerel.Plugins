@@ -1,0 +1,13 @@
+[package]
+name = "doggerel-shared"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+borzoi-generator-author.workspace = true
+borzoi-print.workspace = true
+borzoi-syntax-wire.workspace = true
+
+[lib]
+doctest = false

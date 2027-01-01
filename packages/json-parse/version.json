@@ -7,6 +7,7 @@
   "pathFilters": [
     "./",
     ":/generators/json-parse",
+    ":/generators/shared",
     ":^/generators/json-parse/tests",
     ":/Cargo.toml",
     ":/Cargo.lock",
