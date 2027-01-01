@@ -13,10 +13,7 @@ let private stems (directory : string) : string list =
 /// marked in the file that is `text`.
 let private types (plugin : Plugin.Plugin) (text : string) : string list =
     Tree.marked plugin.Mark text
-    |> List.map (fun (name, isMember) ->
-        let style = if isMember then "extension" else "module"
-        $"%s{name} = %s{style}"
-    )
+    |> List.map (fun (name, argument) -> $"%s{name} = %s{plugin.Style argument}")
 
 /// Writes those lines for each `X.in.fs` of `directory`, as `X.types`.
 let private allTypes (plugin : Plugin.Plugin) (directory : string) : int =
@@ -25,10 +22,16 @@ let private allTypes (plugin : Plugin.Plugin) (directory : string) : int =
 
     0
 
-/// The sections of a file that have a function of the plugin's. What Myriad writes for one source
-/// has those of its other plugins too, some of which call it.
+/// The sections of a file that the plugin gave. What Myriad writes for one source has those of its other
+/// plugins too. Some of them call a function that `JsonParse` or `JsonSerialize` gave, and only its own
+/// sections define it.
 let private ofPlugin (plugin : Plugin.Plugin) (path : string) : Tree.Node list =
-    Tree.sections path (File.ReadAllText path) |> List.filter (Tree.defines plugin.Function)
+    let sections = Tree.sections path (File.ReadAllText path)
+
+    match plugin with
+    | Plugin.Json Plugin.JsonParse -> List.filter (Tree.defines "jsonParse") sections
+    | Plugin.Json Plugin.JsonSerialize -> List.filter (Tree.defines "toJsonNode") sections
+    | Plugin.InterfaceMock -> sections
 
 /// The first place where what the plugin gave for the source that is `text`, and what the generator gave,
 /// differ.
@@ -40,13 +43,14 @@ let private difference
     : string option
     =
     match plugin with
-    | Plugin.JsonParse -> Tree.difference theirs ours
-    | Plugin.JsonSerialize ->
+    | Plugin.Json Plugin.JsonParse -> Tree.difference theirs ours
+    | Plugin.Json Plugin.JsonSerialize ->
         let known = List.map (Tree.withConstants (Tree.constants text))
         Tree.difference (known theirs) (known ours)
+    | Plugin.InterfaceMock -> Tree.difference (List.map Tree.asMock theirs) (List.map Tree.asMock ours)
 
 /// Whether `generated`, which is from the source that is `text`, writes two things of one name.
-let private hasTwoOfOneName (plugin : Plugin.Plugin) (stem : string) (text : string) (generated : string) : bool =
+let private hasTwoOfOneName (plugin : Plugin.Json) (stem : string) (text : string) (generated : string) : bool =
     plugin = Plugin.JsonSerialize
     && Tree.sections stem generated
        |> List.map (Tree.withConstants (Tree.constants text))
@@ -153,7 +157,7 @@ let private misread (source : Check.Meaning) (output : Check.Meaning) (text : st
 /// F#. A file that is given is to be the plugin's and to compile; and where one is refused the
 /// plugin is to fail or to give what does not, or there is to be some other reason, which `excuse` has. That the files given compile is what takes the
 /// time, and is left out unless they are `checked'`.
-let private drawn (plugin : Plugin.Plugin) (checked' : bool) (directory : string) : int =
+let private drawn (plugin : Plugin.Json) (checked' : bool) (directory : string) : int =
     let mutable failures = 0
 
     let fail (name : string) (why : string) : unit =
@@ -165,7 +169,7 @@ let private drawn (plugin : Plugin.Plugin) (checked' : bool) (directory : string
     let compared =
         given
         |> List.filter (fun stem ->
-            match Plugin.run plugin (stem + ".in.fs") with
+            match Plugin.run (Plugin.Json plugin) (stem + ".in.fs") with
             | Error why ->
                 fail stem $"is given, and the plugin fails: %s{why}"
                 false
@@ -175,7 +179,7 @@ let private drawn (plugin : Plugin.Plugin) (checked' : bool) (directory : string
 
                 let source = File.ReadAllText (stem + ".in.fs")
 
-                match difference plugin source (Tree.sections stem theirs) (Tree.sections stem ours) with
+                match difference (Plugin.Json plugin) source (Tree.sections stem theirs) (Tree.sections stem ours) with
                 | None when hasTwoOfOneName plugin stem source ours ->
                     fail stem "is given, and writes two things of one name"
                     false
@@ -208,7 +212,7 @@ let private drawn (plugin : Plugin.Plugin) (checked' : bool) (directory : string
     let reasons =
         refused
         |> List.map (fun stem -> stem + ".in.fs")
-        |> outcomes plugin true
+        |> outcomes (Plugin.Json plugin) true
         |> List.map (fun (path, outcome) ->
             let ours = File.ReadAllText (path.Replace (".in.fs", ".refused"))
 
@@ -253,6 +257,143 @@ let private drawn (plugin : Plugin.Plugin) (checked' : bool) (directory : string
 
     for reason, all in reasons |> List.countBy id do
         printfn $"%i{all} refused where %s{reason}"
+
+    failures
+
+/// The refusals of the generator of mocks that are of something that the plugin writes and F# accepts: what the
+/// refusal says, and what the source then has.
+let private unsupported : (string * string) list =
+    [
+        "a type parameter with a constraint or an attribute", " when "
+        "a type parameter with a constraint or an attribute", "<[<"
+        "a struct tuple", "struct ("
+        "an anonymous record", "{|"
+        // F# accepts two types of one name if they have different numbers of type parameters.
+        "there is another type of that name", "'"
+    ]
+
+/// Holds what the generator of mocks gave for each file of `directory` to what the plugin gives, to F#, and to what
+/// a mock is to do. Where the plugin gives something that compiles, the two are to be the same. Where a file is
+/// refused, the plugin is to fail or to give what does not compile, or the reason is to be `unsupported`.
+let private drawnMocks (directory : string) : int =
+    let mutable failures = 0
+
+    let fail (name : string) (why : string) : unit =
+        failures <- failures + 1
+        printfn $"%s{Path.GetFileName name}: %s{why}"
+
+    let given, refused = stems directory |> List.partition (fun stem -> File.Exists (stem + ".out.fs"))
+    let files = given |> List.collect (fun stem -> [ stem + ".in.fs" ; stem + ".out.fs" ])
+    let results = Check.check files
+
+    match Check.errorsOf results with
+    | [] ->
+        for stem in given do
+            Mocks.misread results (stem + ".in.fs", stem + ".out.fs") |> Option.iter (fail stem)
+
+        let count, wrong = Mocks.misbehaving (Check.assembly files)
+        List.iter (fail "behaviour") wrong
+        printfn $"%i{count} mocks pass on what they are given"
+    | errors ->
+        for file, error in errors do
+            fail file error
+
+    /// Whether what the plugin gives is the same, or else why there is nothing to compare with.
+    let compared (stem : string) : string =
+        match Plugin.run Plugin.InterfaceMock (stem + ".in.fs") with
+        | Error _ -> "the plugin fails"
+        | Ok theirs when not (Tree.parses theirs) -> "the plugin's file does not parse"
+        | Ok theirs ->
+            File.WriteAllText (stem + ".plugin.fs", theirs)
+            let sections = Tree.sections stem >> List.map Tree.asMock
+
+            match Tree.difference (sections theirs) (sections (File.ReadAllText (stem + ".out.fs"))) with
+            | None -> "it is the plugin's"
+            | Some difference ->
+                if List.isEmpty (Check.errors [ stem + ".in.fs" ; stem + ".plugin.fs" ]) then
+                    fail stem difference
+
+                "the plugin's file does not compile"
+
+    let compared = given |> List.map compared
+
+    for result, all in compared |> List.countBy id do
+        printfn $"%i{all} given where %s{result}"
+
+    let same = compared |> List.filter (fun result -> result = "it is the plugin's")
+
+    if 2 * same.Length < given.Length then
+        fail directory "this compares too few"
+
+    let reasons =
+        refused
+        |> List.map (fun stem -> stem + ".in.fs")
+        |> outcomes Plugin.InterfaceMock true
+        |> List.map (fun (path, outcome) ->
+            let ours = File.ReadAllText (path.Replace (".in.fs", ".refused"))
+            let source = File.ReadAllText path
+
+            match outcome with
+            | Fails _ -> "the plugin fails"
+            | GivesNothing -> "the plugin gives nothing"
+            | Gives (errors = _ :: _) ->
+                for _, error in Check.errors [ path ] do
+                    fail path $"does not compile itself: %s{error}"
+
+                "the plugin's file does not compile"
+            | Gives (errors = []) ->
+                let isReason (what : string, written : string) : bool =
+                    ours.Contains (what, StringComparison.Ordinal) && source.Contains (written, StringComparison.Ordinal)
+
+                match List.tryFind isReason unsupported with
+                | Some (what, _) -> $"the generator doesn't support it: %s{what}"
+                | None ->
+                    fail path $"is refused, and what the plugin gives compiles: %s{ours}"
+                    "nothing is wrong"
+        )
+
+    for reason, all in reasons |> List.countBy id do
+        printfn $"%i{all} refused where %s{reason}"
+
+    failures
+
+/// Holds what the generator of mocks gave for each file of `directory` to this: F# refuses it, or it is the mock of
+/// the right interface and does what a mock is to do. In these files, one name has several meanings.
+let private clashing (directory : string) : int =
+    let mutable failures = 0
+
+    let fail (name : string) (why : string) : unit =
+        failures <- failures + 1
+        printfn $"%s{Path.GetFileName name}: %s{why}"
+
+    let given, refused = stems directory |> List.partition (fun stem -> File.Exists (stem + ".out.fs"))
+    let sources, wrong = stems directory |> List.partition (fun stem -> List.isEmpty (Check.errors [ stem + ".in.fs" ]))
+    let given = given |> List.filter (fun stem -> List.contains stem sources)
+
+    let accepted =
+        given
+        |> List.filter (fun stem ->
+            let results = Check.check [ stem + ".in.fs" ; stem + ".out.fs" ]
+
+            if List.isEmpty (Check.errorsOf results) then
+                Mocks.misread results (stem + ".in.fs", stem + ".out.fs") |> Option.iter (fail stem)
+                true
+            else
+                false
+        )
+
+    let count, misbehaving =
+        accepted
+        |> List.collect (fun stem -> [ stem + ".in.fs" ; stem + ".out.fs" ])
+        |> Check.assembly
+        |> Mocks.misbehaving
+
+    List.iter (fail "behaviour") misbehaving
+    printfn $"%i{wrong.Length} sources aren't F#, %i{refused.Length} are refused, and F# refuses what is given for %i{given.Length - accepted.Length}"
+    printfn $"%i{count} mocks are of the right interface and pass on what they are given"
+
+    if count < 20 then
+        fail directory "this checks too few"
 
     failures
 
@@ -330,13 +471,23 @@ let main (args : string[]) : int =
         match args with
         | [| "written" ; generator ; generated ; theirs |] -> written (Plugin.Plugin.Parse generator) generated theirs
         | [| "draw" ; generator ; count ; seed ; directory |] ->
-            Draw.files (Plugin.Plugin.Parse generator) (int count) (int seed)
+            match Plugin.Plugin.Parse generator with
+            | Plugin.InterfaceMock -> DrawMocks.files (int count) (int seed)
+            | Plugin.Json plugin -> Draw.files plugin (int count) (int seed)
             |> List.iteri (fun i text -> File.WriteAllText (Path.Combine (directory, $"%05i{i}.in.fs"), text))
 
             0
         | [| "types" ; generator ; directory |] -> allTypes (Plugin.Plugin.Parse generator) directory
-        | [| "drawn" ; generator ; directory |] -> drawn (Plugin.Plugin.Parse generator) true directory
-        | [| "compared" ; generator ; directory |] -> drawn (Plugin.Plugin.Parse generator) false directory
+        | [| ("drawn" | "compared") as how ; generator ; directory |] ->
+            match Plugin.Plugin.Parse generator with
+            | Plugin.InterfaceMock -> drawnMocks directory
+            | Plugin.Json plugin -> drawn plugin (how = "drawn") directory
+        | [| "draw-clashes" ; count ; seed ; directory |] ->
+            DrawMocks.clashing (int count) (int seed)
+            |> List.iteri (fun i text -> File.WriteAllText (Path.Combine (directory, $"%05i{i}.in.fs"), text))
+
+            0
+        | [| "clashes" ; directory |] -> clashing directory
         | [| "refusals" ; generator ; table ; directory |] -> refusals (Plugin.Plugin.Parse generator) table directory
         | [| "letters" ; table |] -> letters table
         | _ -> failwith "written GENERATOR GENERATED WRITTEN | draw GENERATOR COUNT SEED DIR | types GENERATOR DIR | drawn GENERATOR DIR | compared GENERATOR DIR | refusals GENERATOR TABLE DIR | letters TABLE"

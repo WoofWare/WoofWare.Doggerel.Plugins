@@ -31,18 +31,31 @@ let private references : string list =
 // a namespace of two files clash (FS0247, FS0250).
 let private checker = FSharpChecker.Create ()
 
-/// What F# makes of the program of `files`, in their order.
-let private check (files : string list) : FSharpCheckProjectResults =
-    let arguments =
-        [
-            "--noframework"
-            "--targetprofile:netcore"
-            "--target:library"
-            "--nowarn:3370"
-            for reference in references do
-                "-r:" + reference
-        ]
+let private arguments : string list =
+    [
+        "--noframework"
+        "--targetprofile:netcore"
+        "--target:library"
+        "--nowarn:3370"
+        for reference in references do
+            "-r:" + reference
+    ]
 
+/// The assembly that the program of `files` is, in their order. It is to have no errors.
+let assembly (files : string list) : Reflection.Assembly =
+    let path = Path.Combine (Path.GetTempPath (), $"Compiled%O{Guid.NewGuid ()}.dll")
+    let diagnostics, error = checker.Compile (Array.ofList ("fsc" :: "-o" :: path :: arguments @ files)) |> Async.RunSynchronously
+
+    match error with
+    | Some error -> failwith $"%O{diagnostics |> Array.tryFind (fun d -> d.Severity = FSharpDiagnosticSeverity.Error)} %O{error}"
+    | None -> ()
+
+    let assembly = Reflection.Assembly.Load (File.ReadAllBytes path)
+    File.Delete path
+    assembly
+
+/// What F# makes of the program of `files`, in their order.
+let check (files : string list) : FSharpCheckProjectResults =
     let options =
         checker.GetProjectOptionsFromCommandLineArgs (
             Path.Combine (Path.GetTempPath (), "Checked.fsproj"),
@@ -61,7 +74,8 @@ let private check (files : string list) : FSharpCheckProjectResults =
 
     results
 
-let private errorsOf (results : FSharpCheckProjectResults) : (string * string) list =
+/// What F# says is wrong in `results`: for each error, the file that it is in and what it is.
+let errorsOf (results : FSharpCheckProjectResults) : (string * string) list =
     results.Diagnostics
     |> Array.toList
     |> List.filter (fun d -> d.Severity = FSharpDiagnosticSeverity.Error)

@@ -252,13 +252,14 @@ let sections (name : string) (text : string) : Node list =
     | ParsedInput.ImplFile (ParsedImplFileInput (contents = contents)) -> contents |> List.map (node >> withoutOpens)
     | ParsedInput.SigFile _ -> failwith $"%s{name} is a signature"
 
-/// Whether `attributes` has the plugin's mark, `name`, and if so whether its argument is `true`.
-let private mark (name : string) (attributes : SynAttributes) : bool option =
-    let rec isTrue (e : SynExpr) : bool =
+/// Whether `attributes` has the plugin's mark, `name`, and if so the argument of that, if it is `true` or
+/// `false`.
+let private mark (name : string) (attributes : SynAttributes) : bool option option =
+    let rec value (e : SynExpr) : bool option =
         match e with
-        | SynExpr.Paren (e, _, _, _) -> isTrue e
-        | SynExpr.Const (SynConst.Bool value, _) -> value
-        | _ -> false
+        | SynExpr.Paren (e, _, _, _) -> value e
+        | SynExpr.Const (SynConst.Bool value, _) -> Some value
+        | _ -> None
 
     attributes
     |> List.collect _.Attributes
@@ -266,16 +267,16 @@ let private mark (name : string) (attributes : SynAttributes) : bool option =
         let written = (List.last attribute.TypeName.LongIdent).idText
 
         if written = name || written = name + "Attribute" then
-            Some (isTrue attribute.ArgExpr)
+            Some (value attribute.ArgExpr)
         else
             None
     )
 
 /// The types and exceptions in the file that is `text` that have the mark `name`, wherever they
-/// are, each with whether its function is to be a member. If there are several of one name, it is the full name
+/// are, each with the argument of the mark. If there are several of one name, it is the full name
 /// that is given.
-let marked (name : string) (text : string) : (string * bool) list =
-    let rec ofDecls (place : string list) (decls : SynModuleDecl list) : (string list * string * bool option) list =
+let marked (name : string) (text : string) : (string * bool option) list =
+    let rec ofDecls (place : string list) (decls : SynModuleDecl list) : (string list * string * bool option option) list =
         decls
         |> List.collect (fun decl ->
             match decl with
@@ -307,7 +308,7 @@ let marked (name : string) (text : string) : (string * bool) list =
         |> List.choose (fun (place, name, mark) ->
             let isOnly = all |> List.filter (fun (_, other, _) -> other = name) |> List.length = 1
             let name = if isOnly then name else String.concat "." (place @ [ name ])
-            mark |> Option.map (fun isMember -> name, isMember)
+            mark |> Option.map (fun argument -> name, argument)
         )
     | ParsedInput.SigFile _ -> []
 
@@ -455,6 +456,57 @@ let rec defines (name : string) (Node (kind, under)) : bool =
         head = "LongIdent" && List.contains (path [ Ident (name, Range.range0) ]) parts
 
     (kind = "binding" && List.exists isNamed under) || List.exists (defines name) under
+
+/// The tree of a section that has a mock, without what the plugin and the generator write in two ways.
+///
+/// Rule "public": a type that is said to be `public` is one of which nothing is said.
+///
+/// Rule "type parameters": `type 'a T` is `type T<'a>`.
+///
+/// Rule "types": the types that a member of an interface says are left out. F# compares them with the interface's.
+///
+/// Rule "interface": the interface `I` that a type in the namespace `N` implements is `N.I`, and
+/// `IDisposable` is `System.IDisposable`.
+let asMock (section : Node) : Node =
+    let rec withoutPrefix (prefix : Node list) (names : Node list) : Node list =
+        match prefix, names with
+        | _, [ _ ] -> names
+        | _, [ Node ("System", []) ; Node (("IDisposable" | "IAsyncDisposable"), []) as name ] -> [ name ]
+        | a :: prefix, b :: names when a = b -> withoutPrefix prefix names
+        | _ -> names
+
+    let rec withoutTypes (Node (kind, parts)) : Node =
+        match kind, List.map withoutTypes parts with
+        | "Typed", [ pat ; _ ] -> pat
+        | "binding", parts ->
+            // The type of the result comes before the body, which is the last.
+            Node (kind, parts |> List.mapi (fun i part -> if i = parts.Length - 2 then leaf "none" else part))
+        | _, parts -> Node (kind, parts)
+
+    let rec inside (space : Node list) (Node (kind, parts)) : Node =
+        let parts = List.map (inside space) parts
+
+        match kind, parts with
+        | "SynComponentInfo", [ attributes ; typars ; constraints ; name ; doc ; _ ; access ] ->
+            // What is left out is whether the type parameters come after the name.
+            let access = if access = Node ("Some", [ leaf "Public" ]) then leaf "none" else access
+            Node (kind, [ attributes ; typars ; constraints ; name ; doc ; access ])
+        | "SinglePrefix", [ typar ] -> Node ("PostfixList", [ many [ typar ] ; many [] ])
+        | "PrefixList", [ typars ] -> Node ("PostfixList", [ typars ; many [] ])
+        | "Interface", ty :: members ->
+            let ty =
+                match ty with
+                | Node ("LongIdent", [ Node ("path", names) ]) -> Node ("LongIdent", [ Node ("path", withoutPrefix space names) ])
+                | Node ("generic", Node ("LongIdent", [ Node ("path", names) ]) :: args) ->
+                    Node ("generic", Node ("LongIdent", [ Node ("path", withoutPrefix space names) ]) :: args)
+                | ty -> ty
+
+            Node (kind, ty :: List.map withoutTypes members)
+        | _ -> Node (kind, parts)
+
+    match section with
+    | Node ("SynModuleOrNamespace", Node ("list", space) :: _) -> inside space section
+    | section -> inside [] section
 
 let rec private first (path : string list) (a : Node) (b : Node) : string option =
     let (Node (nameA, underA)) = a

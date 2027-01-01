@@ -1,0 +1,16 @@
+[package]
+name = "doggerel-interface-mock"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+borzoi-generator-author.workspace = true
+borzoi-print.workspace = true
+borzoi-syntax-wire.workspace = true
+doggerel-shared.workspace = true
+
+# `cdylib` is the WebAssembly module that `doggerel` runs, and `rlib` is for the tests.
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false

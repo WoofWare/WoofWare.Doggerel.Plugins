@@ -17,7 +17,9 @@
     <Compile Include="Tree.fs" />
     <Compile Include="Plugin.fs" />
     <Compile Include="Check.fs" />
+    <Compile Include="Mocks.fs" />
     <Compile Include="Draw.fs" />
+    <Compile Include="DrawMocks.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
@@ -26,7 +28,7 @@
     <PackageReference Update="FSharp.Core" Version="10.0.115" />
     <!--
       This version was built from commit e51e44b7679d184f2e4894be915f39c3f3c6bf1f of
-      WoofWare.Myriad. The files in `../plugin` are from the same commit.
+      WoofWare.Myriad. The files in the directories called `plugin` are from the same commit.
     -->
     <PackageReference Include="WoofWare.Myriad.Plugins" Version="[11.0.22]" ExcludeAssets="all" GeneratePathProperty="true" />
   </ItemGroup>

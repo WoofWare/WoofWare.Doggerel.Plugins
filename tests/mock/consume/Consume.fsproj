@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The interfaces that WoofWare.Myriad's tests use, and ours, with mocks from this generator instead of from
+    the plugin. `../run.sh consume` creates `Generated` and the generator's module.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <OtherFlags>--reflectionfree $(OtherFlags)</OtherFlags>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../plugin/MockExample.fs" />
+    <Compile Include="Generated/Example.fs" />
+    <Compile Include="../plugin/MockExampleNoAttributes.fs" />
+    <Compile Include="Generated/ExampleNoAttributes.fs" />
+    <Compile Include="Interfaces.fs" />
+    <Compile Include="Generated/Interfaces.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Most of the mocks are internal. -->
+    <InternalsVisibleTo Include="Consume.Test" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Only the files in `../plugin` need this. The generator ignores the attributes in it. -->
+    <PackageReference Include="WoofWare.Myriad.Plugins.Attributes" Version="3.11.7" />
+  </ItemGroup>
+
+</Project>

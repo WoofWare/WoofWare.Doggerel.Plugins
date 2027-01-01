@@ -1,5 +1,5 @@
 [package]
-name = "json-driver"
+name = "driver"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -8,6 +8,7 @@ publish = false
 borzoi-cst.workspace = true
 borzoi-generator = { workspace = true, features = ["host"] }
 borzoi-print-wire.workspace = true
+doggerel-interface-mock.workspace = true
 doggerel-json-parse.workspace = true
 doggerel-json-serialize.workspace = true
 doggerel-shared.workspace = true

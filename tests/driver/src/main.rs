@@ -1,12 +1,12 @@
 //! Runs a generator that is a WebAssembly module on every file of a directory, as `doggerel`
 //! runs it on one: what it gives for `a.in.fs` is `a.out.fs`, or `a.refused` with its reason. The
-//! types to generate functions for are in `a.types`, each as a line `Name = module` or
-//! `Name = extension`.
+//! types to generate something for are in `a.types`, each as a line such as `Name = module`, which
+//! has what the manifest says of the type.
 //! `doggerel` writes nothing where one output of many is refused, and the drawn files are.
 //!
 //! It holds the module to the same generator run natively, on each file.
 //!
-//! `json-driver letters` writes each letter whose lower case the generator knows, and that.
+//! `driver letters` writes each letter whose lower case the generator knows, and that.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -27,9 +27,10 @@ fn main() {
         return;
     }
     let [generator, module, directory] = &args[..] else {
-        panic!("usage: json-driver GENERATOR MODULE DIRECTORY | letters");
+        panic!("usage: driver GENERATOR MODULE DIRECTORY | letters");
     };
     let step = match &generator[..] {
+        "interface-mock" => doggerel_interface_mock::step,
         "json-parse" => doggerel_json_parse::step,
         "json-serialize" => doggerel_json_serialize::step,
         _ => panic!("no generator is called {generator}"),

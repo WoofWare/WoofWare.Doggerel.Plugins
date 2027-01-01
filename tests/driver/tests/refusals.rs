@@ -1,5 +1,6 @@
-//! What the generators refuse. `parse-refusals.txt` and `serialize-refusals.txt` say what the plugins do
-//! with the same files, and `tests/json/run.sh refusals` checks that.
+//! What the generators refuse. The tables (`parse-refusals.txt` and `serialize-refusals.txt` in `tests/json`, and
+//! `refusals.txt` in `tests/mock`) say what the plugins do with the same files, and the `run.sh` in those
+//! directories checks that.
 
 use std::collections::BTreeMap;
 
@@ -9,8 +10,9 @@ use borzoi_print_wire::STACK_BYTES;
 
 type Step = fn(&[u8]) -> Vec<u8>;
 
-const PARSE: &str = include_str!("../../parse-refusals.txt");
-const SERIALIZE: &str = include_str!("../../serialize-refusals.txt");
+const PARSE: &str = include_str!("../../json/parse-refusals.txt");
+const SERIALIZE: &str = include_str!("../../json/serialize-refusals.txt");
+const MOCK: &str = include_str!("../../mock/refusals.txt");
 
 /// What `json-parse` gives for a file of `text`, or why it does not.
 fn generated(text: &str, kind: FileKind, parameters: Table) -> Result<String, String> {
@@ -67,6 +69,11 @@ fn json_serialize_refuses_what_its_table_says() {
     assert_eq!(refused_as_in(SERIALIZE, doggerel_json_serialize::step), 26);
 }
 
+#[test]
+fn interface_mock_refuses_what_its_table_says() {
+    assert_eq!(refused_as_in(MOCK, doggerel_interface_mock::step), 52);
+}
+
 /// Checks that `step` refuses each entry of `table` for the reason that it gives, and says how many
 /// there are.
 fn refused_as_in(table: &str, step: Step) -> usize {
@@ -96,6 +103,44 @@ fn refused_as_in(table: &str, step: Step) -> usize {
     }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n\n"));
     entries.len()
+}
+
+/// What `interface-mock` gives for an interface `IFoo` that has the access `access`, where the manifest says
+/// `kind` of it.
+fn mock_of(access: &str, kind: &str) -> Result<String, String> {
+    let source = format!("namespace N\n\ntype {access}IFoo =\n    abstract Get : int -> int\n");
+    let parameters = types(&[("IFoo", kind)]);
+    generated_by(
+        doggerel_interface_mock::step,
+        &source,
+        FileKind::Impl,
+        parameters,
+    )
+}
+
+#[test]
+fn a_mock_is_no_more_accessible_than_its_interface_or_the_manifest_says() {
+    for (access, kind, expected) in [
+        ("", "internal", "type internal FooMock"),
+        ("", "public", "type FooMock"),
+        ("public ", "internal", "type internal FooMock"),
+        ("public ", "public", "type FooMock"),
+        ("internal ", "internal", "type internal FooMock"),
+        ("internal ", "public", "type internal FooMock"),
+        ("private ", "internal", "type private FooMock"),
+        ("private ", "public", "type private FooMock"),
+    ] {
+        let mock = mock_of(access, kind).unwrap();
+        assert!(mock.contains(expected), "{access}{kind}:\n{mock}");
+    }
+}
+
+#[test]
+fn a_mock_is_internal_or_public() {
+    let neither = "the parameter `types` has a value for \"IFoo\" that is neither \"internal\" nor \"public\"";
+    for kind in ["module", "private", "Public", ""] {
+        assert_eq!(mock_of("", kind), refusal(neither));
+    }
 }
 
 const R: &str = "namespace N\n\ntype R = { A : int }\n";

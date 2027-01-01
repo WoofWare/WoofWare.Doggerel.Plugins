@@ -166,7 +166,7 @@ let private handlings : string list =
 
 /// The attributes of a number that a file for `plugin` has. The generator of serializers refuses all of .NET's,
 /// so there are few, with others that it refuses.
-let private handlingsFor (plugin : Plugin.Plugin) : string list =
+let private handlingsFor (plugin : Plugin.Json) : string list =
     match plugin with
     | Plugin.JsonParse -> handlings
     | Plugin.JsonSerialize ->
@@ -292,7 +292,7 @@ let private record (mark : string) (name : string) (fields : (string * string * 
     $"\n%s{mark}\ntype %s{name} =\n    {{\n%s{fields}    }}\n"
 
 /// Every type of the tables in every shape of one level, with and without a number's handling.
-let private every (plugin : Plugin.Plugin) (space : int -> string) : string list =
+let private every (plugin : Plugin.Json) (space : int -> string) : string list =
     [
         "%s", (fun _ -> true)
         for shape in options do
@@ -327,7 +327,7 @@ let private every (plugin : Plugin.Plugin) (space : int -> string) : string list
     )
 
 /// A file of what `random` chooses.
-let private drawn (plugin : Plugin.Plugin) (random : Random) (space : string) : string =
+let private drawn (plugin : Plugin.Json) (random : Random) (space : string) : string =
     let pick (items : 'a list) : 'a = items.[random.Next items.Length]
     let chance (percent : int) : bool = random.Next 100 < percent
 
@@ -522,7 +522,7 @@ let private drawn (plugin : Plugin.Plugin) (random : Random) (space : string) : 
         prelude space + between + body + after + clash
 
 /// `text`, which is a file for `JsonParse`, as one for `plugin`.
-let private forPlugin (plugin : Plugin.Plugin) (text : string) : string =
+let private forPlugin (plugin : Plugin.Json) (text : string) : string =
     match plugin with
     | Plugin.JsonParse -> text
     | Plugin.JsonSerialize ->
@@ -532,7 +532,7 @@ let private forPlugin (plugin : Plugin.Plugin) (text : string) : string =
             .Replace("jsonParse (_ : JsonNode) : System.TimeSpan = System.TimeSpan.Zero", "toJsonNode (_ : System.TimeSpan) : JsonNode = JsonObject ()")
 
 /// The files for `plugin`, in the order of their numbers: every type, and then `count` that are drawn.
-let files (plugin : Plugin.Plugin) (count : int) (seed : int) : string list =
+let files (plugin : Plugin.Json) (count : int) (seed : int) : string list =
     let random = Random seed
     let every = every plugin (fun i -> $"Every%i{i}")
 

@@ -5,6 +5,7 @@ Source generators for F#, to use with
 
 | Generator | What it generates |
 | --- | --- |
+| [`interface-mock`](packages/interface-mock/README.md) | A mock for tests, for each interface that you list: a record that implements it, with a function for each member. |
 | [`json-parse`](packages/json-parse/README.md) | A function that parses a type from a `System.Text.Json.Nodes.JsonNode`, for each type that you list. |
 | [`json-serialize`](packages/json-serialize/README.md) | A function that turns a type into a `System.Text.Json.Nodes.JsonNode`, for each type that you list. |
 

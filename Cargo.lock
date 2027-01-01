@@ -73,6 +73,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "doggerel-interface-mock"
+version = "0.1.0"
+dependencies = [
+ "borzoi-generator-author",
+ "borzoi-print",
+ "borzoi-syntax-wire",
+ "doggerel-shared",
+]
+
+[[package]]
 name = "doggerel-json-parse"
 version = "0.1.0"
 dependencies = [
@@ -99,6 +109,19 @@ dependencies = [
  "borzoi-generator-author",
  "borzoi-print",
  "borzoi-syntax-wire",
+]
+
+[[package]]
+name = "driver"
+version = "0.1.0"
+dependencies = [
+ "borzoi-cst",
+ "borzoi-generator",
+ "borzoi-print-wire",
+ "doggerel-interface-mock",
+ "doggerel-json-parse",
+ "doggerel-json-serialize",
+ "doggerel-shared",
 ]
 
 [[package]]
@@ -142,18 +165,6 @@ checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.2",
-]
-
-[[package]]
-name = "json-driver"
-version = "0.1.0"
-dependencies = [
- "borzoi-cst",
- "borzoi-generator",
- "borzoi-print-wire",
- "doggerel-json-parse",
- "doggerel-json-serialize",
- "doggerel-shared",
 ]
 
 [[package]]

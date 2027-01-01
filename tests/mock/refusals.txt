@@ -1,0 +1,811 @@
+What `interface-mock` refuses. Each entry has the interfaces that the manifest chooses; the generator's
+reason; what the plugin does with the same file; a note, if the plugin gives something that compiles or gives nothing;
+and the file. The file has the plugin's mark on the interfaces that are chosen, which the generator ignores.
+
+`tests/json/parse-refusals.txt` says what the plugin can do. `cargo test` holds the generator to this, and
+`run.sh refusals` the plugin.
+
+=== a_module
+types: IFoo = internal
+ours: the generator refuses: IFoo is in a module, which this generator doesn't support
+plugin: gives nothing
+note: the plugin passes over an interface in a module.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+module M =
+    [<GenerateMock>]
+    type IFoo =
+        abstract Get : int -> int
+
+=== a_file_that_is_a_module
+types: IFoo = internal
+ours: the generator refuses: IFoo is in no namespace
+plugin: does not compile: FS0247 of the source
+---
+module M
+
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+
+=== the_global_namespace
+types: IFoo = internal
+ours: the generator refuses: IFoo is in `namespace global`
+plugin: does not compile: FS0010
+---
+namespace global
+
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+
+=== a_record
+types: Foo = internal
+ours: the generator refuses: Foo isn't an interface
+plugin: fails: Unrecognised SynTypeDefnRepr for an interface type: Simple
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type Foo = { A : int }
+
+=== a_class
+types: Foo = internal
+ours: the generator refuses: Foo isn't an interface
+plugin: fails: Unrecognised member definition: ImplicitCtor
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type Foo () =
+    member _.Get (x : int) : int = x
+
+=== an_abstract_class
+types: Foo = internal
+ours: the generator refuses: Foo isn't an interface
+plugin: fails: Unrecognised member definition: ImplicitCtor
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock ; AbstractClass>]
+type Foo () =
+    abstract Get : int -> int
+
+=== an_abstract_class_with_no_constructor
+types: Foo = internal
+ours: the generator refuses: Foo isn't an interface
+plugin: does not compile: FS0887 FS0509
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock ; AbstractClass>]
+type Foo =
+    abstract Get : int -> int
+
+=== a_class_by_its_attribute
+types: Foo = internal
+ours: the generator refuses: Foo isn't an interface
+plugin: fails: Unrecognised member definition: Member
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock ; Class>]
+type Foo =
+    static member Get (x : int) : int = x
+
+=== an_abbreviation
+types: Foo = internal
+ours: the generator refuses: Foo isn't an interface
+plugin: fails: Unrecognised SynTypeDefnRepr for an interface type: Simple
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type Foo = IDisposable
+
+=== a_delegate
+types: Foo = internal
+ours: the generator refuses: Foo isn't an interface
+plugin: does not compile: FS0887 FS0509
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type Foo = delegate of int -> int
+
+=== a_base_that_is_another_interface
+types: IFoo = internal
+ours: the generator refuses: IFoo inherits another interface. This generator only supports `IDisposable` and `IAsyncDisposable`, as it can't see what is in any other
+plugin: fails: Unrecognised inheritance identifier: [IBase]
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+type IBase =
+    abstract Before : int -> int
+
+[<GenerateMock>]
+type IFoo =
+    inherit IBase
+    abstract Get : int -> int
+
+=== a_generic_base
+types: IFoo = internal
+ours: the generator refuses: IFoo inherits another interface. This generator only supports `IDisposable` and `IAsyncDisposable`, as it can't see what is in any other
+plugin: fails: Unrecognised type in inheritance: App
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    inherit IEquatable<int>
+    abstract Get : int -> int
+
+=== the_source_s_own_IDisposable
+types: IFoo = internal
+ours: the generator refuses: IFoo inherits IDisposable, and the source has a type of that name that isn't .NET's
+plugin: compiles
+note: what the plugin gives implements .NET's interface, and not the one that is inherited.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<AutoOpen>]
+module Own =
+    type IDisposable = interface end
+
+[<GenerateMock>]
+type IFoo =
+    inherit IDisposable
+    abstract Get : int -> int
+
+=== a_module_called_System_with_an_IAsyncDisposable
+types: IFoo = internal
+ours: the generator refuses: IFoo is in a file with a module or a namespace called System. The mock uses another of that name, and F# could take one for the other
+plugin: does not compile: FS0855
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+module System =
+    type IAsyncDisposable = interface end
+
+[<GenerateMock>]
+type IFoo =
+    inherit System.IAsyncDisposable
+    abstract Get : int -> int
+
+=== a_constraint
+types: IFoo = internal
+ours: the generator refuses: IFoo has a type parameter with a constraint or an attribute, which this generator can't write
+plugin: compiles
+note: the generator can't write a constraint.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo<'a when 'a : equality> =
+    abstract Get : 'a -> int
+
+=== a_constraint_on_a_subtype
+types: IFoo = internal
+ours: the generator refuses: IFoo has a type parameter with a constraint or an attribute, which this generator can't write
+plugin: compiles
+note: the generator can't write a constraint.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo<'a when 'a :> IDisposable> =
+    abstract Get : 'a -> int
+
+=== a_constraint_after_the_type_parameters
+types: IFoo = internal
+ours: the generator refuses: IFoo has a type parameter with a constraint or an attribute, which this generator can't write
+plugin: does not compile: FS0001 FS0909
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo<'a> when 'a : equality =
+    abstract Get : 'a -> int
+
+=== a_unit_of_measure_as_a_type_parameter
+types: IFoo = internal
+ours: the generator refuses: IFoo has a type parameter with a constraint or an attribute, which this generator can't write
+plugin: compiles
+note: the generator can't write the attribute.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo<[<Measure>] 'm> =
+    abstract Get : int<'m> -> int
+
+=== no_members
+types: IFoo = internal
+ours: the generator refuses: IFoo has no members
+plugin: does not compile: FS3863 FS0789
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    interface
+    end
+
+=== overloads
+types: IFoo = internal
+ours: the generator refuses: IFoo has several members called Get, and a mock has one field for each
+plugin: does not compile: FS0037 FS0668
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+    abstract Get : string -> int
+
+=== a_member_called_Empty
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member called Empty, which is what the mock calls its empty value
+plugin: does not compile: FS0809
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Empty : int -> int
+
+=== another_Dispose
+types: IFoo = internal
+ours: the generator refuses: IFoo has several members called Dispose, and a mock has one field for each
+plugin: does not compile: FS0037 FS0668 FS0001
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    inherit IDisposable
+    abstract Dispose : int -> unit
+
+=== another_DisposeAsync
+types: IFoo = internal
+ours: the generator refuses: IFoo has several members called DisposeAsync, and a mock has one field for each
+plugin: does not compile: FS0037 FS0668 FS0001
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    inherit IAsyncDisposable
+    abstract DisposeAsync : int
+
+=== a_generic_member
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: it is generic, and a record's field can't be
+plugin: does not compile: FS0039
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get<'a> : 'a -> int
+
+=== a_generic_member_with_no_declaration
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: it is generic, and a record's field can't be
+plugin: does not compile: FS0039
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : 'a -> int
+
+=== a_generic_result
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: it is generic, and a record's field can't be
+plugin: does not compile: FS0039 FS0001
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo<'a> =
+    abstract Get : int -> 'b list
+
+=== a_static_member
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: it is static, and a record has no static fields
+plugin: fails: member was not an instance member
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    static abstract Get : int -> int
+
+=== a_member_that_is_not_abstract
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member that isn't abstract
+plugin: fails: Unrecognised member definition: Member
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+    static member Make () : int = 3
+
+=== an_event
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Changed: it is a .NET event, and a record's field can't be
+plugin: does not compile: FS0366
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    [<CLIEvent>]
+    abstract Changed : IEvent<int>
+
+=== a_byref
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has `byref`, which a record's field can't have
+plugin: does not compile: FS0001
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : byref<int> -> unit
+
+=== an_out_parameter
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has `byref`, which a record's field can't have
+plugin: does not compile: FS0001
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : string * [<System.Runtime.InteropServices.Out>] x : byref<int> -> bool
+
+=== a_byref_as_a_result
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has `byref`, which a record's field can't have
+plugin: does not compile: FS0001 FS3226
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int byref
+
+=== a_span
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has `ReadOnlySpan`, which a record's field can't have
+plugin: does not compile: FS0412 FS0437 FS0418
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : ReadOnlySpan<char> -> int
+
+=== a_span_as_a_property
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has `Span`, which a record's field can't have
+plugin: does not compile: FS0412 FS0437 FS0425
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : Span<char>
+
+=== a_struct_tuple
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has a struct tuple, which this generator can't write
+plugin: compiles
+note: the generator can't write one.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : struct (int * int) -> int
+
+=== an_anonymous_record
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has an anonymous record, which this generator can't write
+plugin: compiles
+note: the generator can't write one.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> {| A : int |}
+
+=== a_flexible_type
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has a `#`, which this generator can't write
+plugin: does not compile: FS0715
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : #seq<int> -> int
+
+=== a_null
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has `| null`, which this generator can't write
+plugin: fails: ParseException
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : (string | null) -> int
+
+=== a_product_of_units_with_no_star
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has a product of units of measure with no `*`, which this generator can't write
+plugin: compiles
+note: the generator would write something else.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<Measure>]
+type m
+
+[<Measure>]
+type s
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int<m s> -> int
+
+=== a_product_of_units_with_and_with_no_star
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has a product of units of measure with no `*`, which this generator can't write
+plugin: compiles
+note: the generator would write something else.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<Measure>]
+type m
+
+[<Measure>]
+type s
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int<m * m s> -> int
+
+=== a_quotient_of_units
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has a quotient of units of measure, which this generator can't write
+plugin: compiles
+note: the generator can't write one.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<Measure>]
+type m
+
+[<Measure>]
+type s
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int<m / s> -> int
+
+=== a_power_of_a_unit
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has something other than names, tuples, functions and arrays, which this generator can't write
+plugin: compiles
+note: the generator can't write one.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<Measure>]
+type m
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int<m^2> -> int
+
+=== a_number_as_a_unit
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: its type has something other than names, tuples, functions and arrays, which this generator can't write
+plugin: compiles
+note: the generator can't write one.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int<1> -> int
+
+=== a_mock_with_the_name_of_a_type
+types: IFoo = internal
+ours: the generator refuses: IFoo would have a mock called N.FooMock, and there is another type of that name
+plugin: does not compile: FS0249 of the source
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+type FooMock = { A : int }
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+
+=== a_mock_with_the_name_of_a_type_with_parameters
+types: IFoo = internal
+ours: the generator refuses: IFoo would have a mock called N.FooMock, and there is another type of that name
+plugin: compiles
+note: F# accepts two types of one name if they have different numbers of type parameters.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+type FooMock<'a> = { A : 'a }
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+
+=== two_mocks_of_one_name
+types: IFoo = internal, Foo = internal
+ours: the generator refuses: Foo would have a mock called N.FooMock, and there is another type of that name
+plugin: does not compile: FS0249
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+
+[<GenerateMock>]
+type Foo =
+    abstract Get : int -> int
+
+=== the_end_of_another_type_s_full_name
+types: N.IFoo = internal
+ours: the generator refuses: IFoo is in a file with a module or a namespace called N. The mock uses another of that name, and F# could take one for the other
+plugin: compiles
+note: the plugin writes the short name, which F# takes rightly here.
+---
+namespace M.N
+
+type IFoo =
+    abstract Get : int -> int
+
+namespace N
+
+open System
+open M
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+
+=== a_module_called_Microsoft
+types: IFoo = internal
+ours: the generator refuses: IFoo is in a file with a module or a namespace called Microsoft. The mock uses another of that name, and F# could take one for the other
+plugin: compiles
+note: the plugin uses short names of F#'s, which something else can take.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+module Microsoft =
+    let x = 3
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+
+=== a_mock_with_the_name_of_a_module
+types: IFoo = internal
+ours: the generator refuses: IFoo would have a mock called FooMock, and there is a module of that name
+plugin: does not compile: FS0250 of the source
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+module FooMock =
+    let x = 3
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : int -> int
+
+=== an_optional_unit
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: it has an optional argument that is `unit`
+plugin: does not compile: FS0001
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : ?x : unit -> int
+
+=== a_type_called_Unit
+types: IFoo = internal
+ours: the generator refuses: IFoo has a member Get: it takes `unit`, and the source has a type called that
+plugin: does not compile: FS0856 FS0001
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+type Unit = { A : int }
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : Unit -> int
+
+=== an_open_with_global
+types: IFoo = internal
+ours: the generator refuses: IFoo comes after an `open` or a module's abbreviation with the word `global` in a path
+plugin: compiles
+note: the generator can't write `global`.
+---
+namespace N
+
+open System
+open WoofWare.Myriad.Plugins
+
+open global.System.Text
+
+[<GenerateMock>]
+type IFoo =
+    abstract Get : StringBuilder -> int
