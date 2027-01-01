@@ -14,6 +14,8 @@ pub const KEY_VALUE: &str = "Microsoft.FSharp.Core.Operators.KeyValue";
 pub const LIST_OF_SEQ: &str = "Microsoft.FSharp.Collections.List.ofSeq";
 pub const MAP_OF_SEQ: &str = "Microsoft.FSharp.Collections.Map.ofSeq";
 pub const NONE: &str = "Microsoft.FSharp.Core.Option.None";
+/// The type `t option`, by the name that takes `t` after it.
+pub const OPTION: &str = "Microsoft.FSharp.Core.option";
 pub const OPTION_OF_OBJ: &str = "Microsoft.FSharp.Core.Option.ofObj";
 pub const OPTION_TO_OBJ: &str = "Microsoft.FSharp.Core.Option.toObj";
 pub const RAISE: &str = "Microsoft.FSharp.Core.Operators.raise";

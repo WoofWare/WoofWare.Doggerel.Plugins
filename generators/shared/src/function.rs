@@ -1,9 +1,7 @@
 //! A function for each type that the manifest names, in a module with the type's name or in an
 //! extension of the type.
 
-use std::collections::BTreeMap;
-
-use borzoi_generator_author::{Given, Stop, Table, Value};
+use borzoi_generator_author::{Given, Stop};
 use borzoi_print::doc::{DocComment, DocText};
 use borzoi_print::names::{EntityName, EntityPath, Ident, LongIdent, ValueName};
 use borzoi_print::tree::{
@@ -16,9 +14,10 @@ use borzoi_print::vec::Vec1;
 use borzoi_syntax_wire::v11;
 
 use crate::build::{self, E, V, path, string};
+use crate::choose::{choose, implementation, kinds_of};
 use crate::json::{Json, full_name, json};
 use crate::read::{self, constant, first_lowered, is_attribute, name_in_path, unquoted, whole};
-use crate::source::{Declared, INPUT, Module, Place, What, access, declared, find, least, modules};
+use crate::source::{Declared, INPUT, Module, Place, access, declared, least, modules};
 
 /// What the functions that a generator gives have in common.
 pub struct Function {
@@ -56,14 +55,16 @@ pub fn generate(
     function: &Function,
     body: impl Fn(&Context, Shape<'_>) -> Result<E, String>,
 ) -> Result<ImplFile<V>, Stop> {
-    let styles = styles(given.parameters(), function)?;
-    let file = given.syntax_tree(INPUT)?;
-    let v11::ParsedInput::ImplFile(file) = file.root() else {
-        return Err(format!("the input {INPUT:?} is a signature file").into());
-    };
+    let styles = kinds_of(given.parameters(), function.plural, STYLES)?;
+    let tree = given.syntax_tree(INPUT)?;
+    let file = implementation(&tree)?;
     let declared = declared(file);
     let modules = modules(file);
-    let chosen = chosen(&declared, &styles)?;
+    let chosen = choose(&styles, &declared)?;
+    let chosen = chosen
+        .into_iter()
+        .map(|(at, defn, style)| Chosen { at, defn, style });
+    let chosen = chosen.collect::<Vec<_>>();
     let sections = (0..chosen.len()).map(|at| {
         let context = Context {
             function,
@@ -76,15 +77,13 @@ pub fn generate(
         section_of(&context, &body).map_err(|why| Stop::from(format!("{name} {why}")))
     });
     let sections = sections.collect::<Result<_, _>>()?;
-    let sections = Vec1::from_vec(sections).ok_or_else(|| NO_TYPES.to_owned())?;
+    let sections = Vec1::from_vec(sections).expect("`kinds_of` gives a type, or an error");
     let sections = Sections::new(sections).map_err(|why| format!("the file: {why:?}"))?;
     Ok(ImplFile::Namespaces(sections))
 }
 
-/// The parameter that says which types to generate functions for, and how.
-const TYPES: &str = "types";
-
-const NO_TYPES: &str = "the parameter `types` doesn't name any types";
+/// What the manifest can say of a type.
+const STYLES: &[(&str, Style)] = &[("module", Style::Module), ("extension", Style::Extension)];
 
 /// Where the function for a type is defined.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -95,50 +94,6 @@ pub enum Style {
     Extension,
 }
 
-/// The parameters: the types to generate functions for, by their names without backticks.
-fn styles<'p>(
-    parameters: &'p Table,
-    function: &Function,
-) -> Result<BTreeMap<&'p str, Style>, String> {
-    if let Some(key) = parameters.keys().find(|key| *key != TYPES) {
-        return Err(format!(
-            "there is no parameter called {key:?}. The only one is `types`"
-        ));
-    }
-    let types = match parameters.get(TYPES) {
-        Some(Value::Table(types)) => types,
-        Some(_) => {
-            return Err(
-                "the parameter `types` isn't a table, such as { Person = \"module\" }".to_owned(),
-            );
-        }
-        None => {
-            return Err(format!(
-                "the parameter `types` is missing. It says which types to generate {} for, such \
-                 as {{ Person = \"module\" }}",
-                function.plural
-            ));
-        }
-    };
-    if types.is_empty() {
-        return Err(NO_TYPES.to_owned());
-    }
-    let styles = types.iter().map(|(name, style)| match style {
-        Value::Text(style) if style == "module" => Ok((name.as_str(), Style::Module)),
-        Value::Text(style) if style == "extension" => Ok((name.as_str(), Style::Extension)),
-        // TOML reads `N.Person = "module"` as a table `N`.
-        Value::Table(_) => Err(format!(
-            "the parameter `types` has a table for {name:?}. If a name has dots in it, put it in \
-             quotation marks, such as \"{name}.Person\""
-        )),
-        _ => Err(format!(
-            "the parameter `types` has a value for {name:?} that is neither \"module\" nor \
-             \"extension\""
-        )),
-    });
-    styles.collect()
-}
-
 /// A type to generate a function for.
 #[derive(Clone, Copy)]
 pub struct Chosen<'t> {
@@ -146,28 +101,6 @@ pub struct Chosen<'t> {
     at: usize,
     defn: v11::TypeDefn<'t>,
     style: Style,
-}
-
-/// Those of `declared` that `styles` names, in the order that the source has them.
-fn chosen<'t>(
-    declared: &[Declared<'t>],
-    styles: &BTreeMap<&str, Style>,
-) -> Result<Vec<Chosen<'t>>, String> {
-    let mut chosen = BTreeMap::new();
-    for (&name, &style) in styles {
-        let at = find(declared, name)?;
-        if chosen.insert(at, style).is_some() {
-            let full = declared[at].full().join(".");
-            return Err(format!("the parameter `types` names {full} twice"));
-        }
-    }
-    let chosen = chosen
-        .into_iter()
-        .map(|(at, style)| match declared[at].what {
-            What::Type(defn) => Ok(Chosen { at, defn, style }),
-            What::Exception => Err(format!("{} is an exception", declared[at].name)),
-        });
-    chosen.collect()
 }
 
 /// The section generated for the type that `context` is of, or what is wrong with the type: words

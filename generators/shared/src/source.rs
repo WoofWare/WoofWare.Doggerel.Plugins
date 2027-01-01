@@ -19,8 +19,20 @@ pub struct Place<'t> {
     pub opened: Vec<bool>,
     /// The modules before it, in the same place or in one that this is in, that have no `open` after them.
     pub modules_before: Vec<&'t str>,
+    /// What is opened or abbreviated before it, in the same place or in one that this is in, from first to last.
+    /// An `open type` isn't here.
+    pub opens: Vec<Opened<'t>>,
     /// The access of the least accessible of the modules.
     pub access: Access,
+}
+
+/// A declaration that gives something another name for the rest of a file's section or module.
+#[derive(Clone, Copy)]
+pub enum Opened<'t> {
+    /// `open A.B`
+    Open(v11::LongIdent<'t>),
+    /// `module M = A.B`
+    ModuleAbbrev(&'t str, v11::LongIdent<'t>),
 }
 
 /// A type or an exception that the source declares.
@@ -116,6 +128,7 @@ pub fn declared(file: v11::ImplFile<'_>) -> Vec<Declared<'_>> {
             modules,
             opened,
             modules_before: Vec::new(),
+            opens: Vec::new(),
             access: access(section.access()),
         };
         declared_in(section.decls(), &place, &mut all);
@@ -139,7 +152,16 @@ fn declared_in<'t>(
             what,
         };
         match decl {
-            v11::ModuleDecl::Open(_) => place.modules_before.clear(),
+            v11::ModuleDecl::Open(open) => {
+                place.modules_before.clear();
+                place.opens.extend(open.long_ident().map(Opened::Open));
+            }
+            v11::ModuleDecl::ModuleAbbrev(module) => {
+                let name = module.ident().and_then(|name| name.idents().next());
+                let abbreviation = name.zip(module.long_id());
+                let abbreviation = abbreviation.map(|(name, of)| Opened::ModuleAbbrev(name, of));
+                place.opens.extend(abbreviation);
+            }
             v11::ModuleDecl::Types(types) => {
                 let types = types.defns().filter(|defn| !is_augmentation(*defn));
                 all.extend(types.map(|defn| declare(type_name(defn), What::Type(defn))));

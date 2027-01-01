@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["generators/json-parse", "generators/json-serialize", "generators/shared", "tests/json/driver"]
+members = ["generators/interface-mock", "generators/json-parse", "generators/json-serialize", "generators/shared", "tests/driver"]
 
 # All of the borzoi crates have to come from the same commit. A generator only works with a
 # `doggerel` that uses the same formats, so this commit also decides which versions of `doggerel`
@@ -13,6 +13,7 @@ borzoi-print = { git = "https://github.com/WoofWare/borzoi", rev = "7fcb15a3a97b
 borzoi-print-wire = { git = "https://github.com/WoofWare/borzoi", rev = "7fcb15a3a97b7582ac9873192624757cc905654b" }
 borzoi-syntax-wire = { git = "https://github.com/WoofWare/borzoi", rev = "7fcb15a3a97b7582ac9873192624757cc905654b" }
 
+doggerel-interface-mock = { path = "generators/interface-mock" }
 doggerel-json-parse = { path = "generators/json-parse" }
 doggerel-json-serialize = { path = "generators/json-serialize" }
 doggerel-shared = { path = "generators/shared" }

@@ -32,11 +32,11 @@ module() {
 }
 
 harness() {
-    dotnet run --project "$here/harness" --configuration Release -- "$@"
+    dotnet run --project "$root/tests/harness" --configuration Release -- "$@"
 }
 
 driver() {
-    (cd "$root" && cargo run --quiet --locked --release -p json-driver -- "$@")
+    (cd "$root" && cargo run --quiet --locked --release -p driver -- "$@")
 }
 
 # Runs the generator $1 on each file of the directory $2, for the types that the plugin has marked.

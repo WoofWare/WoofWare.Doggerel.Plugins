@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/Nerdbank.GitVersioning/main/src/NerdBank.GitVersioning/version.schema.json",
+  "version": "0.1",
+  "publicReleaseRefSpec": [
+    "^refs/heads/main$"
+  ],
+  "pathFilters": [
+    "./",
+    ":/generators/interface-mock",
+    ":/generators/shared",
+    ":^/generators/interface-mock/tests",
+    ":/Cargo.toml",
+    ":/Cargo.lock",
+    ":/flake.nix",
+    ":/flake.lock",
+    ":/LICENSE"
+  ],
+  "cloudBuild": {
+    "setVersionVariables": false
+  }
+}

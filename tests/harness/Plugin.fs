@@ -8,35 +8,42 @@ open Fantomas.FCS.Syntax
 open Myriad.Core
 open WoofWare.Myriad.Plugins
 
-type Plugin =
+type Json =
     | JsonParse
     | JsonSerialize
+
+type Plugin =
+    | Json of Json
+    | InterfaceMock
 
     /// The name that a type is marked with, but for the suffix `Attribute`.
     member this.Mark : string =
         match this with
-        | JsonParse -> "JsonParse"
-        | JsonSerialize -> "JsonSerialize"
+        | Json JsonParse -> "JsonParse"
+        | Json JsonSerialize -> "JsonSerialize"
+        | InterfaceMock -> "GenerateMock"
 
-    /// The function that it gives each type.
-    member this.Function : string =
+    /// What the manifest says of a type whose mark has the argument `argument`, if it has one.
+    member this.Style (argument : bool option) : string =
         match this with
-        | JsonParse -> "jsonParse"
-        | JsonSerialize -> "toJsonNode"
+        | Json _ -> if argument = Some true then "extension" else "module"
+        | InterfaceMock -> if argument = Some false then "public" else "internal"
 
     /// The plugin that the generator called `generator` is a port of.
     static member Parse (generator : string) : Plugin =
         match generator with
-        | "json-parse" -> JsonParse
-        | "json-serialize" -> JsonSerialize
+        | "json-parse" -> Json JsonParse
+        | "json-serialize" -> Json JsonSerialize
+        | "interface-mock" -> InterfaceMock
         | generator -> failwith $"no plugin for %s{generator}"
 
 /// The text of the file that `plugin` gives for the file at `path`, or what it fails with.
 let run (plugin : Plugin) (path : string) : Result<string, string> =
     let generator =
         match plugin with
-        | JsonParse -> JsonParseGenerator () :> IMyriadGenerator
-        | JsonSerialize -> JsonSerializeGenerator () :> IMyriadGenerator
+        | Json JsonParse -> JsonParseGenerator () :> IMyriadGenerator
+        | Json JsonSerialize -> JsonSerializeGenerator () :> IMyriadGenerator
+        | InterfaceMock -> InterfaceMockGenerator () :> IMyriadGenerator
 
     let context = GeneratorContext.Create (None, (fun _ -> Seq.empty), path, None, dict [])
 

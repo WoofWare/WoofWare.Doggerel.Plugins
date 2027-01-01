@@ -9,13 +9,13 @@ cargo build --release -p doggerel-json-parse --lib --target wasm32-unknown-unkno
 ```
 
 `nix develop` gives you a shell with these and a .NET SDK. `cargo test` runs the quick tests. There are
-two more sets of tests, and the comment at the top of each script says what it needs:
+more tests, and the comment at the top of each script says what it needs:
 
-- `tests/json/run.sh` compares the generators with the original plugins.
+- `tests/json/run.sh` and `tests/mock/run.sh` compare the generators with the original plugins.
 - `tests/json/package.sh` packs a generator as a NuGet package, and uses the package in a new
   project.
 
-Both need `doggerel`. `tools/doggerel.sh DIRECTORY` downloads the version in `doggerel-version.txt` from
+All of these need `doggerel`. `tools/doggerel.sh DIRECTORY` downloads the version in `doggerel-version.txt` from
 nuget.org. That version and the borzoi commit in `Cargo.toml` have to use the same formats, so change
 them together.
 
@@ -23,6 +23,7 @@ Each package contains the licence notices of the libraries in it. If `Cargo.lock
 Rust changes, update them for each package:
 
 ```sh
+python3 -I tools/notices.py doggerel-interface-mock packages/interface-mock/THIRD-PARTY-NOTICES.txt
 python3 -I tools/notices.py doggerel-json-parse packages/json-parse/THIRD-PARTY-NOTICES.txt
 python3 -I tools/notices.py doggerel-json-serialize packages/json-serialize/THIRD-PARTY-NOTICES.txt
 ```

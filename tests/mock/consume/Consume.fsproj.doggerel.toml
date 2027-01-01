@@ -1,0 +1,54 @@
+version = 1
+directory = "Generated"
+
+[[output]]
+file = "Example.fs"
+generator = "interface_mock.wasm"
+
+[output.inputs]
+source = "../plugin/MockExample.fs"
+
+[output.parameters.types]
+IPublicType = "internal"
+IPublicTypeInternalFalse = "public"
+InternalType = "internal"
+PrivateType = "internal"
+PrivateTypeInternalFalse = "public"
+VeryPublicType = "internal"
+Curried = "internal"
+TypeWithInterface = "internal"
+TypeWithProperties = "internal"
+TypeWithAsyncDisposable = "internal"
+TypeWithBothDisposables = "internal"
+
+[[output]]
+file = "ExampleNoAttributes.fs"
+generator = "interface_mock.wasm"
+
+[output.inputs]
+source = "../plugin/MockExampleNoAttributes.fs"
+
+[output.parameters.types]
+IPublicTypeNoAttr = "internal"
+CurriedNoAttr = "internal"
+TypeWithInterfaceNoAttr = "internal"
+
+[[output]]
+file = "Interfaces.fs"
+generator = "interface_mock.wasm"
+
+[output.inputs]
+source = "Interfaces.fs"
+
+[output.parameters.types]
+IArguments = "public"
+IFunctions = "internal"
+IUnits = "internal"
+IPair = "internal"
+IHandle = "internal"
+IAsyncHandle = "internal"
+IBoth = "internal"
+IParent = "internal"
+IChild = "internal"
+"I have spaces" = "internal"
+IHidden = "public"

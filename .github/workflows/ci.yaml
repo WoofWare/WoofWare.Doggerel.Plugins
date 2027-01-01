@@ -48,7 +48,7 @@ jobs:
         run: nix develop --command python3 tests/test_unreleased.py
       - name: Check the packages' licence notices
         run: |
-          for generator in json-parse json-serialize; do
+          for generator in interface-mock json-parse json-serialize; do
             nix develop --command python3 -I tools/notices.py "doggerel-$generator" \
               "packages/$generator/THIRD-PARTY-NOTICES.txt" --check
           done
@@ -67,7 +67,10 @@ jobs:
       - name: Quick tests
         run: nix develop --command cargo test --locked
       - name: Compare with the plugins
-        run: DOGGEREL="$RUNNER_TEMP/doggerel/doggerel" nix develop --command tests/json/run.sh
+        run: |
+          export DOGGEREL="$RUNNER_TEMP/doggerel/doggerel"
+          nix develop --command tests/json/run.sh
+          nix develop --command tests/mock/run.sh
 
   pack:
     name: Pack ${{ matrix.generator }}
@@ -76,6 +79,9 @@ jobs:
     strategy:
       matrix:
         include:
+          - generator: interface-mock
+            module: doggerel_interface_mock
+            package: WoofWare.Doggerel.Plugins.InterfaceMock
           - generator: json-parse
             module: doggerel_json_parse
             package: WoofWare.Doggerel.Plugins.JsonParse

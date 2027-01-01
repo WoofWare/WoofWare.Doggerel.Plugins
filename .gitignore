@@ -6,4 +6,8 @@ obj/
 /tests/json/consume/Generated/
 /tests/json/consume/json_*.wasm
 
+# Created by `tests/mock/run.sh consume`.
+/tests/mock/consume/Generated/
+/tests/mock/consume/interface_mock.wasm
+
 .idea/

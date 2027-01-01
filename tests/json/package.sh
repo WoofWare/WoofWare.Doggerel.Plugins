@@ -4,7 +4,7 @@
 #
 # Usage: package.sh GENERATOR DIRECTORY [PACKAGE]
 #
-# GENERATOR is `json-parse` or `json-serialize`. PACKAGE is the package to test, such as
+# GENERATOR is `interface-mock`, `json-parse` or `json-serialize`. PACKAGE is the package to test, such as
 # `WoofWare.Doggerel.Plugins.JsonParse.<version>.nupkg`. If it isn't given, this packs one.
 #
 # DIRECTORY contains the package WoofWare.Doggerel, as `WoofWare.Doggerel.<version>.nupkg`. It has to
@@ -28,15 +28,26 @@ fi
 doggerel_version=$(basename "${versions[0]}" .nupkg)
 doggerel_version=${doggerel_version#WoofWare.Doggerel.}
 
-# The package's name, and what checks the example at the end of its README.
+# The package's name, something in the README's example of a source, and something in its example of using what is
+# generated, with what checks that.
 case $generator in
+interface-mock)
+    name=WoofWare.Doggerel.Plugins.InterfaceMock
+    source='type IStore'
+    example='let store'
+    check='if store.Get "a" <> Some "a!" then failwith "the wrong function"
+try store.Count |> printfn "%i" ; exit 1
+with :? System.NotImplementedException as e when e.Message = "Unimplemented mock function: Count" -> ()'
+    ;;
 json-parse)
     name=WoofWare.Doggerel.Plugins.JsonParse
+    source='type Person'
     example='let person'
     check='if person <> { Name = "Ada" ; Age = None } then failwith $"%O{person}"'
     ;;
 json-serialize)
     name=WoofWare.Doggerel.Plugins.JsonSerialize
+    source='type Person'
     example='let json'
     check='if text <> """{"name":"Ada","age":null}""" then failwith text'
     ;;
@@ -69,13 +80,13 @@ block() {
 
 project=$work/MyProject
 mkdir "$project"
-block fsharp 'type Person' >"$project/Types.fs"
+block fsharp "$source" >"$project/Types.fs"
 block toml 'version = 1' >"$project/MyProject.fsproj.doggerel.toml"
 {
     printf 'module Program\nopen MyProject\n'
     block fsharp "$example"
     printf '%s\n' "$check"
-    printf 'printfn "the generated function works"\n'
+    printf 'printfn "the generated code works"\n'
 } >"$project/Program.fs"
 {
     printf '<Project Sdk="Microsoft.NET.Sdk">\n<PropertyGroup><OutputType>Exe</OutputType>'
